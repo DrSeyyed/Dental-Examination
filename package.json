@@ -1,0 +1,63 @@
+{
+  "name": "dental-examination",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "imports": {
+    "#lib/*.svelte": "./src/lib/*.svelte",
+    "#lib/*": "./src/lib/*.ts"
+  },
+  "scripts": {
+    "dev": "vite dev --host 127.0.0.1",
+    "build": "vite build",
+    "start": "node build",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "lint": "eslint src tests scripts",
+    "format": "prettier --write src tests scripts *.json *.js *.ts *.md",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "admin": "node scripts/create-admin.mjs",
+    "backup": "node scripts/backup.mjs",
+    "retention": "node scripts/retention.mjs"
+  },
+  "dependencies": {
+    "@sveltejs/adapter-node": "6.0.7",
+    "@sveltejs/kit": "3.5.2",
+    "svelte": "5.60.2",
+    "bcrypt": "6.0.0",
+    "better-sqlite3": "13.2.0",
+    "zod": "4.6.7",
+    "openai": "7.71.0",
+    "jalaali-js": "2.0.1",
+    "ffmpeg-static": "5.3.0",
+    "ffprobe-static": "3.1.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@tailwindcss/vite": "4.3.5",
+    "tailwindcss": "4.3.5",
+    "daisyui": "5.8.3",
+    "typescript": "6.0.3",
+    "svelte-check": "4.7.9",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "@types/node": "26.6.11",
+    "@types/bcrypt": "6.0.0",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/jalaali-js": "1.2.0",
+    "eslint": "10.16.0",
+    "@eslint/js": "10.0.1",
+    "typescript-eslint": "8.75.0",
+    "eslint-plugin-svelte": "3.24.1",
+    "prettier": "3.10.2",
+    "prettier-plugin-svelte": "4.2.0",
+    "@playwright/test": "1.65.2"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true,
+    "ffmpeg-static@5.3.0": true
+  }
+}

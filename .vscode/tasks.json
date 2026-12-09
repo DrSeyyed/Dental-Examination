@@ -1,0 +1,7 @@
+{
+  "version":"2.0.0",
+  "tasks":[
+    {"label":"Dental: dev","type":"shell","command":"npm","args":["run","dev"],"isBackground":true,"problemMatcher":[],"options":{"env":{"PATH":"${workspaceFolder}/.tools/node-v24.24.0-win-x64;${env:PATH}"}},"windows":{"command":"npm.cmd"}},
+    {"label":"Dental: build","type":"shell","command":"npm","args":["run","build"],"group":"build","problemMatcher":[],"options":{"env":{"PATH":"${workspaceFolder}/.tools/node-v24.24.0-win-x64;${env:PATH}"}},"windows":{"command":"npm.cmd"}}
+  ]
+}

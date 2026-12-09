@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS recording_transcript_chunks (recording_id TEXT NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,chunk_index INTEGER NOT NULL,transcript TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(recording_id,chunk_index));

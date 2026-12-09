@@ -1,0 +1,337 @@
+<script lang="ts">
+  import { onMount, onDestroy } from 'svelte';
+  import { api } from '#lib/client';
+  export let examId: string;
+  export let transcript = '';
+  export let consent = 'fictional';
+  export let disabled = false;
+  let recorder: MediaRecorder | null = null,
+    stream: MediaStream | null = null,
+    parts: Blob[] = [],
+    audio: Blob | null = null,
+    objectUrl = '',
+    state = 'idle',
+    seconds = 0,
+    timer: ReturnType<typeof setInterval> | undefined,
+    error = '',
+    busy = false,
+    recordings: any[] = [],
+    selected = '',
+    realEnabled = false,
+    maxDuration = 600;
+  let destroyed = false;
+  function stopTracks() {
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
+    clearInterval(timer);
+  }
+  function setAudio(blob: Blob) {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    audio = blob;
+    objectUrl = URL.createObjectURL(blob);
+  }
+  async function refresh() {
+    const r = await api(`examinations/${examId}/recordings`);
+    recordings = r.recordings;
+  }
+  onMount(() => {
+    refresh().catch((e) => (error = e.message));
+    api('config')
+      .then((r) => {
+        realEnabled = r.realPatientAIEnabled;
+        maxDuration = r.maxRecordingDuration;
+      })
+      .catch(() => {});
+  });
+  onDestroy(() => {
+    destroyed = true;
+    if (recorder?.state !== 'inactive') recorder?.stop();
+    stopTracks();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  });
+  async function start() {
+    if (state === 'recording' || state === 'paused' || state === 'requesting')
+      return;
+    clear();
+    state = 'requesting';
+    error = '';
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder)
+        throw new Error(
+          'ضبط در این مرورگر در دسترس نیست. از HTTPS یا بارگذاری فایل استفاده کنید.',
+        );
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = [
+        'audio/webm;codecs=opus',
+        'audio/mp4',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+      ].find((m) => MediaRecorder.isTypeSupported(m));
+      recorder = new MediaRecorder(
+        stream,
+        mime ? { mimeType: mime } : undefined,
+      );
+      parts = [];
+      seconds = 0;
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) parts.push(e.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(parts, {
+          type: recorder?.mimeType || 'audio/webm',
+        });
+        if (blob.size && !destroyed) setAudio(blob);
+        state = 'stopped';
+        stopTracks();
+      };
+      recorder.onerror = () => {
+        error = 'ضبط صوت متوقف شد. فایل را بررسی کنید.';
+        stopTracks();
+        state = 'error';
+      };
+      recorder.start(1000);
+      state = 'recording';
+      timer = setInterval(() => {
+        if (state === 'recording') {
+          seconds++;
+          if (seconds >= maxDuration) recorder?.stop();
+        }
+      }, 1000);
+    } catch (e: any) {
+      stopTracks();
+      state = 'idle';
+      error =
+        e.name === 'NotAllowedError'
+          ? 'اجازه دسترسی به میکروفن داده نشد. تنظیمات مرورگر را بررسی کنید.'
+          : e.message;
+    }
+  }
+  function pause() {
+    if (recorder?.state === 'recording') {
+      recorder.pause();
+      state = 'paused';
+    } else if (recorder?.state === 'paused') {
+      recorder.resume();
+      state = 'recording';
+    }
+  }
+  function clear() {
+    audio = null;
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = '';
+    seconds = 0;
+    state = 'idle';
+  }
+  async function upload() {
+    if (!audio) return;
+    busy = true;
+    error = '';
+    try {
+      const f = new FormData();
+      f.append(
+        'audio',
+        audio,
+        'clinical-audio.' +
+          (audio.type.includes('mp4')
+            ? 'mp4'
+            : audio.type.includes('ogg')
+              ? 'ogg'
+              : 'webm'),
+      );
+      f.append('consent', consent);
+      const r = await api(`examinations/${examId}/recordings`, 'POST', f);
+      selected = r.id;
+      await refresh();
+      clear();
+    } catch (e: any) {
+      error = e.message;
+    } finally {
+      busy = false;
+    }
+  }
+  async function transcribe(id: string) {
+    busy = true;
+    error = '';
+    try {
+      const r = await api(`recordings/${id}/transcribe`, 'POST', {});
+      transcript = r.transcript;
+      selected = id;
+      await refresh();
+    } catch (e: any) {
+      error = e.message;
+    } finally {
+      busy = false;
+    }
+  }
+  async function saveTranscript() {
+    if (!selected) return;
+    try {
+      await api(`recordings/${selected}`, 'PATCH', { transcript });
+      await refresh();
+    } catch (e: any) {
+      error = e.message;
+    }
+  }
+  async function remove(id: string) {
+    if (!confirm('فایل صوتی و متن ذخیره‌شده آن حذف شود؟')) return;
+    try {
+      await api(`recordings/${id}`, 'DELETE', {});
+      if (selected === id) {
+        selected = '';
+        transcript = '';
+      }
+      await refresh();
+    } catch (e: any) {
+      error = e.message;
+    }
+  }
+</script>
+
+<section class="panel audio-panel">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">یادداشت بالینی</span>
+      <h2>صدا به اطلاعات ساختاریافته</h2>
+    </div>
+    <span class="recording-status" class:active={state === 'recording'}>
+      {state === 'recording'
+        ? '● در حال ضبط'
+        : state === 'paused'
+          ? 'مکث'
+          : busy
+            ? 'در حال پردازش…'
+            : 'آماده ضبط'}
+    </span>
+  </div>
+  <p class="muted">
+    طبیعی به فارسی صحبت کنید. اصطلاحات انگلیسی و اصلاحات گفتاری پشتیبانی
+    می‌شوند.
+  </p>
+  <div class="privacy-box">
+    <b>پیش از ارسال صوت</b>
+    <p>
+      حذف شناسه‌ها از متن، مانع ارسال شناسه‌های موجود در صوت نمی‌شود. نام، کد
+      ملی، نشانی و تلفن را جداگانه وارد کنید.
+    </p>
+    <label class="field">
+      نوع داده و مجوز ارسال<select
+        class="select select-bordered"
+        bind:value={consent}
+      >
+        <option value="fictional">
+          داده کاملاً ساختگی برای آموزش / آزمون
+        </option><option value="deidentified">
+          صوت بدون شناسه بیمار، با مجوز مؤسسه
+        </option><option value="authorised">
+          صوت دارای شناسه، با مجوز صریح مؤسسه و بیمار
+        </option>
+      </select>
+    </label><small>
+      پردازش داده واقعی به فعال‌سازی تنظیمات سرور مؤسسه نیاز دارد.{realEnabled
+        ? ' فعال‌سازی سرور تأیید شد.'
+        : ''}
+    </small>
+  </div>
+  <div class="recorder">
+    <div class="record-timer" dir="ltr">
+      {String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(
+        seconds % 60,
+      ).padStart(2, '0')}
+    </div>
+    <div class="record-controls">
+      {#if state === 'recording' || state === 'paused'}<button
+          class="btn btn-outline"
+          onclick={pause}
+        >
+          {state === 'paused' ? 'ادامه ضبط' : 'مکث'}
+        </button><button class="btn btn-error" onclick={() => recorder?.stop()}>
+          توقف
+        </button>{:else}<button
+          class="btn btn-primary"
+          onclick={start}
+          disabled={busy || disabled || state === 'requesting'}
+        >
+          ● {audio ? 'ضبط دوباره' : 'شروع ضبط'}
+        </button>{/if}
+    </div>
+  </div>
+  <label class="upload-area">
+    یا فایل صوتی را انتخاب کنید<input
+      type="file"
+      accept="audio/*,.mp4,.webm,.ogg"
+      disabled={busy || disabled || state === 'recording' || state === 'paused'}
+      onchange={(e) => {
+        const file = e.currentTarget.files?.[0];
+        if (file) setAudio(file);
+      }}
+    />
+  </label>{#if objectUrl}<audio controls src={objectUrl} class="audio-player"
+    ></audio>
+    <div class="button-row">
+      <button
+        class="btn btn-primary btn-sm"
+        onclick={upload}
+        disabled={busy || disabled}
+      >
+        بارگذاری خصوصی
+      </button><button
+        class="btn btn-ghost btn-sm"
+        onclick={clear}
+        disabled={busy}
+      >
+        حذف ضبط محلی
+      </button>
+    </div>{/if}{#if error}<div class="alert alert-error" role="alert">
+      {error}
+    </div>{/if}
+  <div class="recording-list">
+    {#each recordings.filter((r) => !r.deleted_at) as r (r.id)}<div
+        class="recording-item"
+      >
+        <div>
+          <b>ضبط {recordings.indexOf(r) + 1}</b><small>
+            {Math.round(r.duration)} ثانیه · {r.processing_status ===
+            'transcribing'
+              ? 'تبدیل صوت'
+              : r.processing_status === 'error'
+                ? 'خطای پردازش'
+                : r.transcript
+                  ? 'متن آماده'
+                  : 'آماده پردازش'}
+          </small>
+        </div>
+        <audio controls preload="none" src={'/api/recordings/' + r.id}></audio>
+        <div class="button-row">
+          <button
+            class="btn btn-sm"
+            disabled={busy || disabled}
+            onclick={() => transcribe(r.id)}
+          >
+            {r.transcript ? 'بازیابی متن' : 'تبدیل به متن'}
+          </button><button
+            class="btn btn-sm btn-ghost danger"
+            disabled={busy}
+            onclick={() => remove(r.id)}
+          >
+            حذف
+          </button>
+        </div>
+      </div>{/each}
+  </div>
+  <label class="field">
+    متن قابل ویرایش<textarea
+      class="textarea textarea-bordered transcript"
+      rows="8"
+      placeholder="متن تبدیل‌شده یا یادداشت بالینی بدون شناسه بیمار را اینجا وارد کنید…"
+      bind:value={transcript}
+      {disabled}></textarea>
+  </label><small class="muted">
+    برای استخراج مجدد، نیازی به ارسال دوباره صوت نیست.
+  </small>{#if selected}<button
+      class="btn btn-sm btn-outline"
+      onclick={saveTranscript}
+      disabled={busy || disabled}
+    >
+      ذخیره اصلاحات متن
+    </button>{/if}
+</section>
