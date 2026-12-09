@@ -138,7 +138,18 @@ export const clinicalSchema = z
     medicalHistory: medicalSchema,
     mucosalLesions: z.object({ diagnosis: text, treatmentPlan: text }).strict(),
     treatmentPlan: treatmentPlanSchema,
-    reviewWarnings: z.array(z.string().max(1000)).max(100),
+    reviewWarnings: z
+      .array(z.string().max(1000))
+      .max(100)
+      .transform((warnings) =>
+        // Older extractions requested a birthday even though age alone is sufficient.
+        warnings.filter(
+          (warning) =>
+            !/^فقط سن گزارش شده است\. بازه احتمالی تولد میلادی: \d{4}-\d{2}-\d{2} تا \d{4}-\d{2}-\d{2}\. تاریخ تولد دقیق نیاز به تأیید دارد\.$/.test(
+              warning,
+            ),
+        ),
+      ),
   })
   .strict();
 export const reviewSections = [

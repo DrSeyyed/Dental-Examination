@@ -63,12 +63,6 @@
             bind:value={data.historyOfPresentIllness}></textarea>
         </label>
         <h3>Mucosal Lesion Record</h3>
-        {#if data.workflow.assumedPaths.some( (path) => path.startsWith('mucosalLesions.') )}
-          <p class="assumption-note">
-            این بخش در ضبط ذکر نشده و با پیش‌فرض «بدون ضایعه / بدون نیاز به
-            درمان» تکمیل شده است؛ بررسی و در صورت نیاز اصلاح کنید.
-          </p>
-        {/if}
         <label
           class="field"
           class:ai-changed={changedPaths.includes('mucosalLesions.diagnosis')}

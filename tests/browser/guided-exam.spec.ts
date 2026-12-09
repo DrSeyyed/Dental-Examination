@@ -183,6 +183,10 @@ test('records first, extracts with one button, retries without another upload, c
   await expect(
     page.getByLabel('Lesion Diagnosis', { exact: true }),
   ).toHaveValue('No mucosal lesions reported');
+  await expect(page.getByLabel('Treatment Plan', { exact: true })).toHaveValue(
+    'Not required',
+  );
+  await expect(page.locator('.assumption-note')).toHaveCount(0);
   await page
     .getByRole('button', { name: 'تأیید شرح بالینی و ادامه', exact: true })
     .click();

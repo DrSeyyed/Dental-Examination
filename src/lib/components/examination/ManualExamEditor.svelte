@@ -4,7 +4,6 @@
   import { goto } from '$app/navigation';
   import ClinicalEditor from '#lib/components/examination/ClinicalEditor.svelte';
   import AudioPanel from '#lib/components/audio/AudioPanel.svelte';
-  import { birthDateRange } from '#lib/utils/dates';
   import {
     currentValue,
     changePath,
@@ -36,15 +35,6 @@
     voiceOpen = true,
     changedPaths: string[] = [];
   $: dirty = JSON.stringify(exam) !== JSON.stringify(row.data);
-  $: selectedExaminationDate = proposal?.changes.find(
-    (change: Change, i: number) =>
-      accepted.includes(i) &&
-      change.kind === 'date' &&
-      change.path === 'examinationDate',
-  );
-  $: proposalDate = selectedExaminationDate
-    ? String(proposedValue(row.data, selectedExaminationDate))
-    : row.data.examinationInformation.examinationDate;
   function update(result: any) {
     row = result;
     exam = structuredClone(result.data);
@@ -296,23 +286,6 @@
                   تاریخ میلادی: <bdi dir="ltr" class="whitespace-nowrap">
                     {String(proposedValue(row.data, change))}
                   </bdi>
-                </p>
-              {:else if change.kind === 'age' && change.action !== 'clear' && change.value}
-                {@const age = { ...change.value, referenceDate: proposalDate }}
-                {@const range = birthDateRange(age)}
-                <p>
-                  {age.years} سال{age.months === null
-                    ? ''
-                    : ` و ${age.months} ماه`} در تاریخ معاینه
-                  <bdi dir="ltr" class="whitespace-nowrap">
-                    {age.referenceDate}
-                  </bdi>؛ بازه احتمالی تولد میلادی:
-                  <bdi dir="ltr" class="whitespace-nowrap">
-                    {range.earliest}
-                  </bdi>
-                  تا
-                  <bdi dir="ltr" class="whitespace-nowrap">{range.latest}</bdi>.
-                  تاریخ تولد دقیق از سن تعیین نمی‌شود.
                 </p>
               {:else}<p><bdi>{changeSummary(row.data, change)}</bdi></p>{/if}
             {/if}

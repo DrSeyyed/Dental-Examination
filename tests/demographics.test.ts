@@ -6,12 +6,13 @@ import {
 import {
   applyChanges,
   changePath,
+  changeSummary,
   demographicWarnings,
   extractionSchema,
   proposedValue,
   type Change,
 } from '../src/lib/schemas/ai-extraction';
-import { birthDateRange } from '../src/lib/utils/dates';
+import { ageInYears, birthDateRange } from '../src/lib/utils/dates';
 
 const evidence = 'اطلاعات بیمار ساختگی برای آزمون';
 const details = { evidence, reason: 'Explicitly dictated' };
@@ -187,9 +188,13 @@ describe('dictated patient details and birth information', () => {
       earliest: '1995-12-10',
       latest: '1996-12-09',
     });
-    expect(demographicWarnings(original, [age(30)]).join(' ')).toContain(
-      'تاریخ تولد دقیق',
-    );
+    expect(demographicWarnings(original, [age(30)])).toEqual([]);
+    expect(changeSummary(original, age(30))).toBe('30 سال');
+    expect(proposedValue(original, age(30))).toEqual({
+      years: 30,
+      months: null,
+      referenceDate: '2026-12-09',
+    });
     original.patientInformation.dateOfBirth = '1996-05-14';
     expect(
       applyChanges(original, [age(30)]).patientInformation.dateOfBirth,
@@ -197,6 +202,26 @@ describe('dictated patient details and birth information', () => {
     expect(demographicWarnings(original, [age(30)])).toEqual([]);
     expect(demographicWarnings(original, [age(20)]).join(' ')).toContain(
       'سازگار نیست',
+    );
+  });
+
+  it('displays completed years from legacy birthdays at the examination date', () => {
+    expect(ageInYears('1996-12-10', '2026-12-09')).toBe(29);
+    expect(ageInYears('1996-12-09', '2026-12-09')).toBe(30);
+    expect(ageInYears('2026-12-09', '2026-12-09')).toBe(0);
+    expect(ageInYears('2026-12-10', '2026-12-09')).toBeNull();
+    expect(ageInYears(null, '2026-12-09')).toBeNull();
+  });
+
+  it('drops the obsolete age-only birthday warning while keeping actual review concerns', () => {
+    const original = exam();
+    original.reviewWarnings = [
+      'فقط سن گزارش شده است. بازه احتمالی تولد میلادی: 1995-12-10 تا 1996-12-09. تاریخ تولد دقیق نیاز به تأیید دارد.',
+      'سن گزارش‌شده با تاریخ تولد موجود سازگار نیست؛ پیش از تأیید بررسی کنید.',
+      'Unclear medication name',
+    ];
+    expect(examinationSchema.parse(original).reviewWarnings).toEqual(
+      original.reviewWarnings.slice(1),
     );
   });
 

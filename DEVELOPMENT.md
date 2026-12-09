@@ -13,9 +13,9 @@
 - [x] TypeScript and Svelte checks: zero errors or warnings
 - [x] ESLint
 - [x] Production adapter-node build
-- [x] 157 automated unit/integration tests, with mocked OpenAI and actual audio decoding
+- [x] 159 automated unit/integration tests, with mocked OpenAI and actual audio decoding
 - [x] `gpt-audio` transcription through Chat Completions, text-only output, in-memory WAV conversion and rejected incomplete/refused responses
-- [x] Reviewable dictated patient/examination details, deterministic Jalali-to-Gregorian conversion, reported age with possible birth-date ranges, and consent-specific identity extraction
+- [x] Reviewable dictated patient/examination details, deterministic Jalali-to-Gregorian conversion, age in years without a required birthday, quiet negative mucosal defaults and consent-specific identity extraction
 - [x] Seven browser tests: admin settings and private key entry/removal, dictated patient details and Gregorian birth conversion, age-only birth information, voice-first recording and single-button processing with retry reuse, ordered page confirmation and automatic printing, interruption handling/wake-lock release and local/stored audio seeking, synthetic recording with pause/resume/upload, desktop and mobile workflow, mixed dentition, finalisation, logout and printing
 - [x] Screen wake lock where supported, explicit pause on background/microphone loss, active-time recording clock, WebM duration metadata, LTR playback and authenticated byte-range streaming
 - [x] Automatic draft file numbers, explicit existing-patient selection after dictation, marked unmentioned defaults, confirmation invalidation after edits and server-enforced final review

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { birthDateRange } from '#lib/utils/dates';
+  import { ageInYears } from '#lib/utils/dates';
   import {
     medicalColumns,
     printOrder,
@@ -17,6 +17,12 @@
     not_indicated: '−',
   };
   const value = (v: string | null | undefined) => v || '—';
+  $: age =
+    data.patientInformation.reportedAge?.years ??
+    ageInYears(
+      data.patientInformation.dateOfBirth,
+      data.examinationInformation.examinationDate,
+    );
 </script>
 
 <article class="examination-paper" dir="ltr" lang="en">
@@ -53,22 +59,9 @@
       <bdi>{value(data.patientInformation.fatherName)}</bdi>
     </div>
     <div>
-      <b>Date of birth:</b>
-      {value(data.patientInformation.dateOfBirth)}
+      <b>Age:</b>
+      {age === null ? '—' : `${age} years`}
     </div>
-    {#if data.patientInformation.reportedAge}
-      {@const age = data.patientInformation.reportedAge}
-      {@const range = birthDateRange(age)}
-      <div>
-        <b>Reported age:</b>
-        {age.years} years{age.months === null ? '' : `, ${age.months} months`}
-        (as of {age.referenceDate})
-      </div>
-      {#if !data.patientInformation.dateOfBirth}<div class="address">
-          <b>Possible birth dates (age only):</b>
-          {range.earliest} to {range.latest}. Exact date of birth unknown.
-        </div>{/if}
-    {/if}
     <div><b>Gender:</b> {value(data.patientInformation.gender)}</div>
     <div>
       <b>Marital status:</b>

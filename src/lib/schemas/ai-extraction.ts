@@ -252,7 +252,7 @@ export function proposedValue(exam: Examination, change: Change): unknown {
       ...change.value,
       referenceDate: exam.examinationInformation.examinationDate,
     };
-    return { ...age, possibleGregorianBirthDates: birthDateRange(age) };
+    return age;
   }
   if (change.kind === 'date' && change.action !== 'clear' && change.value)
     return toISODate(
@@ -292,12 +292,7 @@ export function changeLabel(change: Change) {
 
 export function changeSummary(exam: Examination, change: Change) {
   if (change.kind === 'age' && change.action !== 'clear' && change.value) {
-    const age = {
-      ...change.value,
-      referenceDate: exam.examinationInformation.examinationDate,
-    };
-    const range = birthDateRange(age);
-    return `${age.years} سال${age.months === null ? '' : ` و ${age.months} ماه`} در ${age.referenceDate}؛ بازه احتمالی تولد میلادی: ${range.earliest} تا ${range.latest}؛ تاریخ تولد دقیق از سن تعیین نمی‌شود.`;
+    return `${change.value.years} سال`;
   }
   const value = proposedValue(exam, change);
   if (value === null) return 'پاک کردن مقدار';
@@ -337,10 +332,6 @@ export function demographicWarnings(exam: Examination, changes: Change[]) {
   if (birth && (birth < range.earliest || birth > range.latest))
     return [
       'سن گزارش‌شده با تاریخ تولد موجود سازگار نیست؛ پیش از تأیید بررسی کنید.',
-    ];
-  if (!birth)
-    return [
-      `فقط سن گزارش شده است. بازه احتمالی تولد میلادی: ${range.earliest} تا ${range.latest}. تاریخ تولد دقیق نیاز به تأیید دارد.`,
     ];
   return [];
 }

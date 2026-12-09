@@ -37,6 +37,18 @@ export type ReportedAge = {
   referenceDate: string;
 };
 
+/** Display completed years for older records that only store a birth date. */
+export function ageInYears(birthDate: string | null, referenceDate: string) {
+  if (!birthDate || birthDate > referenceDate) return null;
+  const [birthYear, birthMonth, birthDay] = birthDate.split('-').map(Number);
+  const [year, month, day] = referenceDate.split('-').map(Number);
+  return (
+    year -
+    birthYear -
+    Number(month < birthMonth || (month === birthMonth && day < birthDay))
+  );
+}
+
 /** Possible birthdays for a completed age; never manufactures an exact birthday. */
 export function birthDateRange(age: ReportedAge) {
   const reference = toISODate(age.referenceDate, 'gregorian');

@@ -1218,7 +1218,7 @@ describe('mocked strict extraction', () => {
         .dateOfBirth,
     ).toBeNull();
   });
-  it('keeps age-only birth information approximate and leaves unaccepted identifiers unchanged', async () => {
+  it('accepts age alone without a birthday warning and leaves unaccepted identifiers unchanged', async () => {
     const u = await register(profile());
     const original = sampleExamination();
     original.patientInformation.dateOfBirth = null;
@@ -1250,7 +1250,7 @@ describe('mocked strict extraction', () => {
       usage: {},
     });
     const proposal = await extract(u, e.id, transcript, 'fictional', 1);
-    expect(proposal.warnings.join(' ')).toContain('1995-12-10');
+    expect(proposal.warnings).toEqual([]);
     const applied = await request(
       u,
       `examinations/${e.id}/apply-changes`,

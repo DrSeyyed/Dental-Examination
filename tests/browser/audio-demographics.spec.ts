@@ -40,7 +40,7 @@ async function mockExtraction(
   });
 }
 
-test('reviews dictated patient details and Gregorian birth conversion, and keeps age-only birthdays unknown', async ({
+test('reviews dictated patient details, preserves Gregorian birth conversion and accepts age alone', async ({
   page,
   baseURL,
 }) => {
@@ -135,9 +135,11 @@ test('reviews dictated patient details and Gregorian birth conversion, and keeps
   await expect(page.getByLabel('کد ملی', { exact: true })).toHaveValue(
     '0012345678',
   );
-  await expect(page.locator('input[type=date]').nth(1)).toHaveValue(
-    '1991-03-21',
-  );
+  await expect(page.getByLabel('سن (سال)', { exact: true })).toHaveValue('35');
+  const converted = await (
+    await page.request.get(`/api/examinations/${examId}`)
+  ).json();
+  expect(converted.data.patientInformation.dateOfBirth).toBe('1991-03-21');
   await page.reload();
   await expect(page.getByLabel('نام', { exact: true })).toHaveValue('علی');
 
@@ -157,7 +159,10 @@ test('reviews dictated patient details and Gregorian birth conversion, and keeps
   await page
     .getByRole('button', { name: 'استخراج و پیشنهاد تغییرات', exact: true })
     .click();
-  await expect(page.locator('.proposal-panel')).toContainText('1995-12-10');
+  await expect(page.locator('.proposal-panel')).toContainText('30 سال');
+  await expect(page.locator('.proposal-panel')).not.toContainText(
+    'بازه احتمالی',
+  );
   await page
     .getByRole('button', { name: 'انتخاب همه تغییرات', exact: true })
     .click();
@@ -166,11 +171,15 @@ test('reviews dictated patient details and Gregorian birth conversion, and keeps
     .click();
   await expect(page.locator('.proposal-panel')).toHaveCount(0);
   await page.getByRole('tab', { name: 'اطلاعات بیمار', exact: true }).click();
+  await expect(page.getByLabel('سن (سال)', { exact: true })).toHaveValue('30');
+  await expect(page.locator('input[type=date]')).toHaveCount(1);
+  await expect(page.getByLabel('تاریخ تولد', { exact: true })).toHaveCount(0);
   await expect(
-    page.getByLabel('سن گزارش‌شده (سال)', { exact: true }),
-  ).toHaveValue('30');
-  await expect(page.locator('input[type=date]').nth(1)).toHaveValue('');
-  await expect(page.locator('.editor-content')).toContainText('1996-12-09');
+    page.getByLabel('ماه اضافه بر سن (اختیاری)', { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.editor-content')).not.toContainText(
+    'بازه احتمالی',
+  );
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
@@ -179,9 +188,12 @@ test('reviews dictated patient details and Gregorian birth conversion, and keeps
     .screenshot({ path: 'artifacts/audio-patient-mobile.png' });
   await page.goto(`/examinations/${ageExamId}/print`);
   await expect(page.locator('.patient-paper-grid')).toContainText(
-    'Reported age:',
+    'Age: 30 years',
   );
-  await expect(page.locator('.patient-paper-grid')).toContainText(
+  await expect(page.locator('.patient-paper-grid')).not.toContainText(
     'Exact date of birth unknown.',
+  );
+  await expect(page.locator('.patient-paper-grid')).not.toContainText(
+    'Date of birth:',
   );
 });
