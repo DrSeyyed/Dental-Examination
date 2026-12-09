@@ -22,7 +22,7 @@
 - [x] No environment file required; models, encrypted API credentials, limits, prices, retention and session duration managed through the admin panel
 - [x] Production startup without an environment file, persistent sessions/settings after restart, and successful credential decryption after restoring a database/key backup pair
 - [x] Linux Docker build with native-addon prerequisites, 116 tests inside the build container, and final-image SQLite/bcrypt/FFmpeg/FFprobe checks
-- [x] Non-root Docker runtime and health check with `PORT=5183`; build toolchain excluded from the runtime image
+- [x] Non-root Docker runtime and health check on default port 5183 without `HOST` or `PORT` overrides; build toolchain excluded from the runtime image
 
 Original form image was not supplied. Layout follows the detailed written specification pending visual comparison.
 
