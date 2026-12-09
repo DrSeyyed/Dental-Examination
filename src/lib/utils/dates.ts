@@ -30,3 +30,30 @@ export function toJalali(value: string) {
   const j = jalaali.toJalaali(y, m, d);
   return `${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}`;
 }
+
+export type ReportedAge = {
+  years: number;
+  months: number | null;
+  referenceDate: string;
+};
+
+/** Possible birthdays for a completed age; never manufactures an exact birthday. */
+export function birthDateRange(age: ReportedAge) {
+  const reference = toISODate(age.referenceDate, 'gregorian');
+  const [year, month, day] = reference.split('-').map(Number);
+  function subtractMonths(count: number) {
+    const result = new Date(Date.UTC(year, month - 1 - count, 1, 12));
+    const lastDay = new Date(
+      Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0, 12),
+    ).getUTCDate();
+    result.setUTCDate(Math.min(day, lastDay));
+    return result;
+  }
+  const months = age.years * 12 + (age.months ?? 0);
+  const earliest = subtractMonths(months + (age.months === null ? 12 : 1));
+  earliest.setUTCDate(earliest.getUTCDate() + 1);
+  return {
+    earliest: earliest.toISOString().slice(0, 10),
+    latest: subtractMonths(months).toISOString().slice(0, 10),
+  };
+}

@@ -10,6 +10,7 @@ export function sampleExamination() {
     examinationDate: '2026-12-09',
   };
   e.patientInformation = {
+    ...e.patientInformation,
     firstName: 'بیمار',
     lastName: 'نمونه ساختگی',
     fatherName: null,

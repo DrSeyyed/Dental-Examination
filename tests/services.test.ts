@@ -735,21 +735,245 @@ describe('mocked strict extraction', () => {
       expect(getExam(u, e.id).status).toBe('draft');
     },
   );
-  it('redacts known identifiers and never sends student or patient identity objects', async () => {
+  it('redacts known identifiers in deidentified mode and never sends student or patient identity objects', async () => {
     const u = await register(profile());
     const sample = sampleExamination();
     sample.patientInformation.nationalId = '0012345678';
     const e = createExam(u, sample);
+    writeSystemSettings(db, {
+      ...getSystemSettings(),
+      realPatientAIEnabled: true,
+    });
     mocked.parse.mockResolvedValue({
       status: 'completed',
       output_parsed: { changes: [], warnings: ['Ambiguous quadrant'] },
       usage: {},
     });
-    await extract(u, e.id, 'کد 0012345678، دیابت ندارد', 'fictional', 1);
+    await extract(u, e.id, 'کد 0012345678، دیابت ندارد', 'deidentified', 1);
     const input = mocked.parse.mock.calls[0][0].input[1].content;
     expect(input).not.toContain('0012345678');
     expect(input).not.toContain('studentInformation');
     expect(input).not.toContain('patientInformation');
     expect(redactIdentifiers('0012345678', sample)).toContain('removed');
+    expect(redactIdentifiers('۰۰۱۲۳۴۵۶۷۸', sample)).toContain('removed');
   });
+  it('extracts demographics with consent, converts birth dates and persists selected age data for patient reuse', async () => {
+    const u = await register(profile());
+    const original = sampleExamination();
+    original.patientInformation.dateOfBirth = null;
+    const e = createExam(u, original);
+    const transcript =
+      'نام بیمار علی نمونه است، کد ملی ۰۰۱۲۳۴۵۶۷۸، متولد اول فروردین ۱۳۷۰ و ۳۵ ساله است';
+    const changes = [
+      {
+        kind: 'patient',
+        path: 'firstName',
+        action: 'replace',
+        value: 'علی',
+        evidence: 'نام بیمار علی نمونه است',
+        reason: 'Stated first name',
+      },
+      {
+        kind: 'patient',
+        path: 'lastName',
+        action: 'replace',
+        value: 'نمونه',
+        evidence: 'نام بیمار علی نمونه است',
+        reason: 'Stated surname',
+      },
+      {
+        kind: 'patient',
+        path: 'nationalId',
+        action: 'replace',
+        value: '۰۰۱۲۳۴۵۶۷۸',
+        evidence: 'کد ملی ۰۰۱۲۳۴۵۶۷۸',
+        reason: 'Stated identifier',
+      },
+      {
+        kind: 'date',
+        path: 'dateOfBirth',
+        action: 'replace',
+        value: { calendar: 'jalali', year: 1370, month: 1, day: 1 },
+        evidence: 'متولد اول فروردین ۱۳۷۰',
+        reason: 'Stated Jalali birthday',
+      },
+      {
+        kind: 'age',
+        path: 'reportedAge',
+        action: 'replace',
+        value: { years: 35, months: null },
+        evidence: '۳۵ ساله است',
+        reason: 'Stated age',
+      },
+    ];
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: { changes, warnings: [] },
+      usage: {},
+    });
+    const proposal = await extract(u, e.id, transcript, 'fictional', 1);
+    const input = JSON.parse(mocked.parse.mock.calls[0][0].input[1].content);
+    expect(input.transcript).toBe(transcript);
+    expect(input.identityExtractionAllowed).toBe(true);
+    expect(input.referenceExaminationDate).toBe('2026-12-09');
+    expect(input.existingPatientInformation).toBeDefined();
+    expect(input.studentInformation).toBeUndefined();
+    expect(
+      readExam(getExam(u, e.id)).data.patientInformation.dateOfBirth,
+    ).toBeNull();
+    const applied = await request(
+      u,
+      `examinations/${e.id}/apply-changes`,
+      'POST',
+      {
+        proposalId: proposal.id,
+        accepted: [0, 1, 2, 3, 4],
+        version: 1,
+      },
+    );
+    expect(applied.status).toBe(200);
+    expect(applied.body.data.patientInformation).toMatchObject({
+      firstName: 'علی',
+      lastName: 'نمونه',
+      nationalId: '0012345678',
+      dateOfBirth: '1991-03-21',
+      reportedAge: { years: 35, months: null, referenceDate: '2026-12-09' },
+    });
+    expect(applied.body.data.studentInformation).toEqual(
+      readExam(e).data.studentInformation,
+    );
+    expect(applied.body.data.chiefComplaint).toBe(original.chiefComplaint);
+    const reused = readExam(createExam(u, sampleExamination(), e.patient_id));
+    expect(reused.data.patientInformation).toEqual(
+      applied.body.data.patientInformation,
+    );
+    const firstRevision = db
+      .prepare(
+        'SELECT structured_data_json FROM examination_revisions WHERE examination_id=? AND revision_number=1',
+      )
+      .get(e.id) as any;
+    expect(
+      JSON.parse(firstRevision.structured_data_json).patientInformation
+        .dateOfBirth,
+    ).toBeNull();
+  });
+  it('keeps age-only birth information approximate and leaves unaccepted identifiers unchanged', async () => {
+    const u = await register(profile());
+    const original = sampleExamination();
+    original.patientInformation.dateOfBirth = null;
+    const e = createExam(u, original);
+    const transcript = 'علی سی ساله است';
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: {
+        changes: [
+          {
+            kind: 'patient',
+            path: 'firstName',
+            action: 'replace',
+            value: 'علی',
+            evidence: 'علی',
+            reason: '',
+          },
+          {
+            kind: 'age',
+            path: 'reportedAge',
+            action: 'replace',
+            value: { years: 30, months: null },
+            evidence: 'سی ساله است',
+            reason: '',
+          },
+        ],
+        warnings: [],
+      },
+      usage: {},
+    });
+    const proposal = await extract(u, e.id, transcript, 'fictional', 1);
+    expect(proposal.warnings.join(' ')).toContain('1995-12-10');
+    const applied = await request(
+      u,
+      `examinations/${e.id}/apply-changes`,
+      'POST',
+      { proposalId: proposal.id, accepted: [1], version: 1 },
+    );
+    expect(applied.status).toBe(200);
+    expect(applied.body.data.patientInformation.firstName).toBe(
+      original.patientInformation.firstName,
+    );
+    expect(applied.body.data.patientInformation.dateOfBirth).toBeNull();
+    expect(applied.body.data.patientInformation.reportedAge.years).toBe(30);
+  });
+  it('rejects direct identifiers in deidentified proposals and isolates the cache by consent mode', async () => {
+    const u = await register(profile());
+    const e = createExam(u, sampleExamination());
+    writeSystemSettings(db, {
+      ...getSystemSettings(),
+      realPatientAIEnabled: true,
+    });
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: { changes: [], warnings: [] },
+      usage: {},
+    });
+    await extract(u, e.id, 'علی', 'fictional', 1);
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: {
+        changes: [
+          {
+            kind: 'patient',
+            path: 'firstName',
+            action: 'replace',
+            value: 'علی',
+            evidence: 'علی',
+            reason: '',
+          },
+        ],
+        warnings: [],
+      },
+      usage: {},
+    });
+    await expect(
+      extract(u, e.id, 'علی', 'deidentified', 1),
+    ).rejects.toMatchObject({ code: 'INVALID_OUTPUT' });
+    expect(mocked.parse).toHaveBeenCalledTimes(2);
+    expect(readExam(getExam(u, e.id)).data.patientInformation.firstName).toBe(
+      'بیمار',
+    );
+  });
+  it.each([
+    {
+      kind: 'date',
+      path: 'dateOfBirth',
+      action: 'replace',
+      value: { calendar: 'gregorian', year: 2001, month: 2, day: 29 },
+      evidence: 'تاریخ ساختگی',
+      reason: '',
+    },
+    {
+      kind: 'patient',
+      path: 'firstName',
+      action: 'replace',
+      value: 'علی',
+      evidence: 'not in transcript',
+      reason: '',
+    },
+  ])(
+    'rejects invalid dates or unsupported evidence without changing records',
+    async (change) => {
+      const u = await register(profile());
+      const e = createExam(u, sampleExamination());
+      mocked.parse.mockResolvedValue({
+        status: 'completed',
+        output_parsed: { changes: [change], warnings: [] },
+        usage: {},
+      });
+      await expect(
+        extract(u, e.id, 'تاریخ ساختگی', 'fictional', 1),
+      ).rejects.toMatchObject({ code: 'INVALID_OUTPUT' });
+      expect(getExam(u, e.id).structured_data_json).toBe(
+        e.structured_data_json,
+      );
+    },
+  );
 });

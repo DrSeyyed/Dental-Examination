@@ -72,6 +72,7 @@ const patientColumns = [
   'mobile_number',
   'national_id',
   'address',
+  'reported_age_json',
 ];
 const patientKeys = [
   'firstName',
@@ -84,16 +85,27 @@ const patientKeys = [
   'mobileNumber',
   'nationalId',
   'address',
+  'reportedAge',
 ] as const;
 export function patientData(row: any) {
   return Object.fromEntries(
-    patientKeys.map((k, i) => [k, row[patientColumns[i]]]),
+    patientKeys.map((k, i) => [
+      k,
+      k === 'reportedAge'
+        ? row.reported_age_json
+          ? JSON.parse(row.reported_age_json)
+          : null
+        : row[patientColumns[i]],
+    ]),
   ) as Examination['patientInformation'];
 }
 function savePatient(owner: string, data: Examination, existingId?: string) {
   const file = data.examinationInformation.fileNumber.trim();
   if (!file) fail(400, 'FILE_REQUIRED', 'شماره پرونده را وارد کنید.');
   const p = data.patientInformation;
+  const values = patientKeys.map((k) =>
+    k === 'reportedAge' ? (p[k] ? JSON.stringify(p[k]) : null) : p[k] || null,
+  );
   const matched = db
     .prepare(
       "SELECT * FROM patients WHERE owner_user_id=? AND (patient_file_number=? OR (national_id=? AND national_id<>''))",
@@ -121,18 +133,15 @@ function savePatient(owner: string, data: Examination, existingId?: string) {
   if (old)
     db.prepare(
       `UPDATE patients SET patient_file_number=?,${patientColumns.map((c) => c + '=?').join(',')},updated_at=? WHERE id=?`,
-    ).run(file, ...patientKeys.map((k) => p[k] || null), now(), patientId);
+    ).run(file, ...values, now(), patientId);
   else
     db.prepare(
-      `INSERT INTO patients (id,owner_user_id,patient_file_number,${patientColumns.join(',')},created_at,updated_at) VALUES (${Array(15).fill('?').join(',')})`,
-    ).run(
-      patientId,
-      owner,
-      file,
-      ...patientKeys.map((k) => p[k] || null),
-      now(),
-      now(),
-    );
+      `INSERT INTO patients (id,owner_user_id,patient_file_number,${patientColumns.join(',')},created_at,updated_at) VALUES (${Array(
+        patientColumns.length + 5,
+      )
+        .fill('?')
+        .join(',')})`,
+    ).run(patientId, owner, file, ...values, now(), now());
   return patientId;
 }
 export function createExam(

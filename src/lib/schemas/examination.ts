@@ -109,12 +109,20 @@ export const treatmentPlanSchema = z
     ) as Record<TreatmentKey, typeof treatmentSchema>,
   )
   .strict();
+export const reportedAgeSchema = z
+  .object({
+    years: z.number().int().min(0).max(130),
+    months: z.number().int().min(0).max(11).nullable(),
+    referenceDate: date,
+  })
+  .strict();
 export const patientSchema = z
   .object({
     firstName: text,
     lastName: text,
     fatherName: text,
     dateOfBirth: date.nullable(),
+    reportedAge: reportedAgeSchema.nullable().default(null),
     gender: z.enum(['Male', 'Female']).nullable(),
     maritalStatus: z.enum(['Single', 'Married']).nullable(),
     occupation: text,
@@ -164,6 +172,7 @@ export function blankExamination(
       lastName: null,
       fatherName: null,
       dateOfBirth: null,
+      reportedAge: null,
       gender: null,
       maritalStatus: null,
       occupation: null,

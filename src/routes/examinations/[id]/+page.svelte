@@ -3,12 +3,22 @@
   import { goto } from '$app/navigation';
   import ClinicalEditor from '#lib/components/examination/ClinicalEditor.svelte';
   import AudioPanel from '#lib/components/audio/AudioPanel.svelte';
+  import { birthDateRange } from '#lib/utils/dates';
   import {
     currentValue,
     changePath,
+    changeLabel,
+    changeSummary,
+    proposedValue,
     type Change,
   } from '#lib/schemas/ai-extraction';
   export let data;
+  const actionLabels: Record<string, string> = {
+    add: 'افزودن',
+    replace: 'جایگزینی',
+    clear: 'پاک کردن',
+    remove: 'حذف',
+  };
   let row = data.exam,
     exam = structuredClone(row.data),
     transcript = '',
@@ -25,6 +35,15 @@
     voiceOpen = true,
     changedPaths: string[] = [];
   $: dirty = JSON.stringify(exam) !== JSON.stringify(row.data);
+  $: selectedExaminationDate = proposal?.changes.find(
+    (change: Change, i: number) =>
+      accepted.includes(i) &&
+      change.kind === 'date' &&
+      change.path === 'examinationDate',
+  );
+  $: proposalDate = selectedExaminationDate
+    ? String(proposedValue(row.data, selectedExaminationDate))
+    : row.data.examinationInformation.examinationDate;
   function update(result: any) {
     row = result;
     exam = structuredClone(result.data);
@@ -236,6 +255,19 @@
         <p class="muted">
           هر تغییر را با متن منبع و اطلاعات قبلی مقایسه و جداگانه انتخاب کنید.
         </p>
+        <button
+          class="btn btn-sm btn-outline"
+          disabled={busy || !proposal.changes.length}
+          onclick={() =>
+            (accepted =
+              accepted.length === proposal.changes.length
+                ? []
+                : proposal.changes.map((_: Change, i: number) => i))}
+        >
+          {accepted.length === proposal.changes.length
+            ? 'لغو انتخاب همه'
+            : 'انتخاب همه تغییرات'}
+        </button>
         {#each proposal.warnings as warning (warning)}<div
             class="review-warning"
           >
@@ -249,11 +281,40 @@
                 class="checkbox checkbox-sm"
                 checked={accepted.includes(i)}
                 onchange={() => toggle(i)}
-              /> <b dir="ltr">{changePath(change)}</b>
-              <span class="status-pill pending_review">{change.action}</span>
+              /> <b>{changeLabel(change)}</b>
+              <span class="status-pill pending_review">
+                {actionLabels[change.action] || change.action}
+              </span>
             </label>
             <blockquote>{change.evidence}</blockquote>
             <p>{change.reason}</p>
+            {#if ['patient', 'date', 'age', 'examination'].includes(change.kind)}
+              <b>مقدار پیشنهادی</b>
+              {#if change.kind === 'date' && change.action !== 'clear'}
+                <p>
+                  تاریخ میلادی: <bdi dir="ltr" class="whitespace-nowrap">
+                    {String(proposedValue(row.data, change))}
+                  </bdi>
+                </p>
+              {:else if change.kind === 'age' && change.action !== 'clear' && change.value}
+                {@const age = { ...change.value, referenceDate: proposalDate }}
+                {@const range = birthDateRange(age)}
+                <p>
+                  {age.years} سال{age.months === null
+                    ? ''
+                    : ` و ${age.months} ماه`} در تاریخ معاینه
+                  <bdi dir="ltr" class="whitespace-nowrap">
+                    {age.referenceDate}
+                  </bdi>؛ بازه احتمالی تولد میلادی:
+                  <bdi dir="ltr" class="whitespace-nowrap">
+                    {range.earliest}
+                  </bdi>
+                  تا
+                  <bdi dir="ltr" class="whitespace-nowrap">{range.latest}</bdi>.
+                  تاریخ تولد دقیق از سن تعیین نمی‌شود.
+                </p>
+              {:else}<p><bdi>{changeSummary(row.data, change)}</bdi></p>{/if}
+            {/if}
             <details>
               <summary>اطلاعات فعلی و پیشنهادی</summary><b>فعلی</b>
               <pre dir="ltr">{JSON.stringify(
@@ -262,7 +323,11 @@
                   2,
                 )}</pre>
               <b>پیشنهاد</b>
-              <pre dir="ltr">{JSON.stringify(change.value, null, 2)}</pre>
+              <pre dir="ltr">{JSON.stringify(
+                  proposedValue(exam, change),
+                  null,
+                  2,
+                )}</pre>
             </details>
           </div>{/each}
         <div class="button-row">

@@ -32,9 +32,10 @@
   <fieldset {disabled} class="editor-content">
     {#if tab === 'patient'}<h2>اطلاعات بیمار و معاینه</h2>
       <p class="muted">نام و نشانی با زبان اصلی حفظ می‌شوند.</p>
-      <PatientFields bind:data />{:else if tab === 'clinical'}<h2>
-        شرح بالینی
-      </h2>
+      <PatientFields
+        bind:data
+        {changedPaths}
+      />{:else if tab === 'clinical'}<h2>شرح بالینی</h2>
       <p class="muted">
         متن بالینی نهایی را به انگلیسی حرفه‌ای ثبت و بررسی کنید.
       </p>

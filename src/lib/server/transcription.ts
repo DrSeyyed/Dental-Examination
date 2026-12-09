@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs';
 import { chatAudioInput } from './audio';
 import { getSystemSettings } from './settings';
 const context =
-  'Persian clinical dental dictation with English medical terminology. Preserve tooth numbers, anatomical quadrants, negative findings and spoken corrections. Terms may include SRP, root planing, RCT, extraction, composite, amalgam, RPD, crown, bridge, implant and orthodontics.';
+  'Persian clinical dental dictation with English medical terminology. Preserve patient names and surnames, father names, contact details, identifiers with leading zeros, age in years/months, birth and examination dates with their spoken calendar and month names, tooth numbers, anatomical quadrants, negative findings and spoken corrections. Do not omit demographics or convert dates during transcription. Terms may include SRP, root planing, RCT, extraction, composite, amalgam, RPD, crown, bridge, implant and orthodontics.';
 export function usesAudioChat(model: string) {
   return /^gpt-audio(?:-|$)/.test(model);
 }
