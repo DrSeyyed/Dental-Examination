@@ -53,6 +53,12 @@ Administrator status alone does not grant access to patient records. A student m
 
 All identity strings preserve leading zeros. Dates are stored as Gregorian ISO `YYYY-MM-DD`; date fields support Jalali entry, and search supports ISO or Jalali dates with Persian digits. Student details are snapshotted at examination creation. Patient information and clinical content in earlier examination snapshots remain available in their revisions.
 
+### Recording and playback on phones
+
+While recording, the app requests a screen wake lock where supported and shows microphone activity. Locking the phone, switching apps, a muted/ended microphone track or an interrupted audio engine pauses/stops capture with a visible warning and preserves the captured portion. Return to the page and explicitly choose **Resume recording** when the microphone is available. Paused time is excluded from the recording clock. Mobile browsers can suspend capture in the background; continuous locked-screen recording is not guaranteed. See [MDN's recording limitations](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/dataavailable_event) and [screen wake lock lifecycle](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API).
+
+Fresh WebM recordings have their missing duration metadata repaired before preview. Playback controls use left-to-right direction within the Persian interface, and authenticated stored audio supports byte-range requests and HEAD metadata for seeking. Browser tests simulate backgrounding and microphone interruptions, verify resume/wake-lock cleanup, seek both local and stored audio, and check the actual normalised duration after pauses. Physical phone behaviour still needs verification on the target device.
+
 ## Dental notation and printing
 
 FDI numbers are stored internally. SVG Palmer diagrams use the patient's right on the viewer's left, regardless of RTL interface direction. Primary teeth display A-E on a separate row in mixed diagrams. Procedures retain separate labelled diagrams.
@@ -135,7 +141,7 @@ The container's `BODY_SIZE_LIMIT=256M` covers the admin panel's maximum 250 MiB 
 
 The dependency build stage installs Python 3, Make and a C++ compiler for native addons such as `better-sqlite3`. Installation also checks SQLite and bcrypt bindings before building the application. These build tools are excluded from the final runtime stage.
 
-The Linux Docker image build and isolated production startup were verified through WSL, including SQLite, bcrypt, FFmpeg and FFprobe in the final non-root image. The image passes its health check on default port 5183 without Compose `HOST` or `PORT` overrides. The current suite contains 140 unit/integration tests and six browser tests, including the voice-first workflow, retries without repeated uploads, ordered confirmations, dictated demographics, Gregorian conversion, age-only birth information and patient reuse. Verify your target Compose stack's proxy, network and persistent-volume configuration separately.
+The Linux Docker image build and isolated production startup were verified through WSL, including SQLite, bcrypt, FFmpeg and FFprobe in the final non-root image. The image passes its health check on default port 5183 without Compose `HOST` or `PORT` overrides. The current suite contains 157 unit/integration tests and seven browser tests, including the voice-first workflow, interruption/resume and seeking, retries without repeated uploads, ordered confirmations, dictated demographics, Gregorian conversion, age-only birth information and patient reuse. Verify your target Compose stack's proxy, network and persistent-volume configuration separately.
 
 ## Backup and restoration
 

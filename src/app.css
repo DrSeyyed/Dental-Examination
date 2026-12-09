@@ -1849,6 +1849,28 @@ main {
   line-height: 1.35;
   margin: 4px 0;
 }
+audio {
+  direction: ltr;
+}
+.recording-warning {
+  margin: 12px 0;
+  white-space: pre-line;
+}
+.microphone-monitor {
+  display: grid;
+  gap: 5px;
+  margin-block: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #edf9f8;
+  font-size: 12px;
+}
+.microphone-monitor progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--primary);
+  direction: ltr;
+}
 @media screen {
   .voice-start,
   .guided-exam {

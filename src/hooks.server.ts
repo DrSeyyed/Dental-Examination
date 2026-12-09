@@ -32,7 +32,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), geolocation=(), microphone=(self)',
+    'camera=(), geolocation=(), microphone=(self), screen-wake-lock=(self)',
   );
   response.headers.set('Cache-Control', 'no-store');
   if (config.production)

@@ -37,8 +37,8 @@ import {
   recordingList,
   uploadAudio,
   deleteRecording,
-  readAudio,
 } from '#lib/server/audio';
+import { audioResponse } from '#lib/server/audio-response';
 import { extract, transcribe } from '#lib/server/openai';
 import {
   getSystemSettings,
@@ -536,19 +536,13 @@ const handler: RequestHandler = async (event) => {
       }
     }
     if (path[0] === 'recordings' && path.length >= 2) {
-      const r = recording(user, path[1], method !== 'GET');
+      const r = recording(user, path[1], !['GET', 'HEAD'].includes(method));
       if (path[2] === 'transcribe' && method === 'POST')
         return ok(await transcribe(user, r.id));
       if (path.length === 2) {
-        if (method === 'GET') {
-          audit(user.id, 'play_audio', 'recording', r.id);
-          return new Response(new Uint8Array(await readAudio(r)), {
-            headers: {
-              'Content-Type': r.mime_type,
-              'Content-Disposition': 'inline; filename="recording.ogg"',
-              'Cache-Control': 'no-store',
-            },
-          });
+        if (method === 'GET' || method === 'HEAD') {
+          if (method === 'GET') audit(user.id, 'play_audio', 'recording', r.id);
+          return await audioResponse(r, request);
         }
         if (method === 'DELETE') {
           await deleteRecording(user, r.id);
@@ -652,6 +646,7 @@ const handler: RequestHandler = async (event) => {
   }
 };
 export const GET = handler;
+export const HEAD = handler;
 export const POST = handler;
 export const PUT = handler;
 export const PATCH = handler;

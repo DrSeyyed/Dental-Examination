@@ -34,7 +34,7 @@ import {
 } from '../src/lib/server/examinations';
 import { sampleExamination } from '../src/lib/sample';
 import { extract, redactIdentifiers } from '../src/lib/server/openai';
-import { POST, GET, PUT } from '../src/routes/api/[...path]/+server';
+import { POST, GET, PUT, HEAD } from '../src/routes/api/[...path]/+server';
 import { handle } from '../src/hooks.server';
 import {
   uploadAudio,
@@ -527,6 +527,71 @@ function fictionalWav(seconds = 1) {
   return new File([b], 'fictional-tone.wav', { type: 'audio/wav' });
 }
 describe('private audio pipeline', () => {
+  it('serves authenticated byte ranges and HEAD metadata for seeking without exposing deleted or other users audio', async () => {
+    const owner = await register(profile());
+    const other = await register(profile(2));
+    const exam = createExam(owner, sampleExamination());
+    const uploaded = await uploadAudio(
+      owner,
+      exam.id,
+      fictionalWav(),
+      'fictional',
+    );
+    const stored = recording(owner, uploaded.id);
+    const bytes = await readFile(safeAudioPath(stored.file_path));
+    async function serve(
+      user: PublicUser,
+      method = 'GET',
+      headers: Record<string, string> = {},
+    ) {
+      const url = new URL(`http://localhost:4173/api/recordings/${stored.id}`);
+      const event: any = {
+        request: new Request(url, { method, headers }),
+        url,
+        params: { path: `recordings/${stored.id}` },
+        locals: { user },
+        cookies: cookieJar().cookies,
+        getClientAddress: () => 'test',
+      };
+      return (method === 'HEAD' ? HEAD : GET)(event);
+    }
+    const partial = await serve(owner, 'GET', { Range: 'bytes=0-127' });
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get('accept-ranges')).toBe('bytes');
+    expect(partial.headers.get('content-range')).toBe(
+      `bytes 0-127/${bytes.length}`,
+    );
+    expect(partial.headers.get('content-length')).toBe('128');
+    expect(Buffer.from(await partial.arrayBuffer())).toEqual(
+      bytes.subarray(0, 128),
+    );
+    const suffix = await serve(owner, 'GET', { Range: 'bytes=-64' });
+    expect(Buffer.from(await suffix.arrayBuffer())).toEqual(
+      bytes.subarray(-64),
+    );
+    const head = await serve(owner, 'HEAD');
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-length')).toBe(String(bytes.length));
+    expect(await head.text()).toBe('');
+    const stale = await serve(owner, 'GET', {
+      Range: 'bytes=0-127',
+      'If-Range': '"obsolete"',
+    });
+    expect(stale.status).toBe(200);
+    expect(Buffer.from(await stale.arrayBuffer())).toEqual(bytes);
+    const invalid = await serve(owner, 'GET', {
+      Range: `bytes=${bytes.length}-`,
+    });
+    expect(invalid.status).toBe(416);
+    expect(invalid.headers.get('content-range')).toBe(
+      `bytes */${bytes.length}`,
+    );
+    expect((await serve(other, 'GET', { Range: 'bytes=0-10' })).status).toBe(
+      404,
+    );
+    await deleteRecording(owner, stored.id);
+    expect((await serve(owner)).status).toBe(410);
+  });
   it('transcribes with gpt-audio using text-only Chat Completions and valid WAV input, reusing completed segments', async () => {
     writeSystemSettings(db, {
       ...readSystemSettings(db),

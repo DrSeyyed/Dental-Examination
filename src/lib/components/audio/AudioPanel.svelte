@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { api } from '#lib/client';
+  import { BrowserRecorder } from '#lib/utils/browser-recorder';
   export let examId: string | null = null;
   export let transcript = '';
   export let consent = 'fictional';
@@ -10,28 +11,31 @@
   export let onprocessed: ((row: any) => void | Promise<void>) | undefined =
     undefined;
   let phase = '';
-  let recorder: MediaRecorder | null = null,
-    stream: MediaStream | null = null,
-    parts: Blob[] = [],
-    audio: Blob | null = null,
+  let capture: BrowserRecorder | null = null;
+  let notice = '',
+    wakeActive = false,
+    level: number | null = null,
+    quiet = false;
+  let audio: Blob | null = null,
     objectUrl = '',
     state = 'idle',
     seconds = 0,
-    timer: ReturnType<typeof setInterval> | undefined,
     error = '',
     busy = false,
     recordings: any[] = [],
     selected = '',
     realEnabled = false,
     maxDuration = 600;
-  let destroyed = false;
   let mounted = false;
-  function stopTracks() {
-    stream?.getTracks().forEach((t) => t.stop());
-    stream = null;
-    clearInterval(timer);
-  }
-  function setAudio(blob: Blob) {
+  $: captureBusy = ['requesting', 'recording', 'paused', 'stopping'].includes(
+    state,
+  );
+  function setAudio(blob: Blob, resetNotice = true) {
+    if (resetNotice) {
+      notice = '';
+      selected = '';
+      transcript = '';
+    }
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     audio = blob;
     objectUrl = URL.createObjectURL(blob);
@@ -50,6 +54,26 @@
     }
   }
   onMount(() => {
+    capture = new BrowserRecorder({
+      state: (value) => (state = value),
+      seconds: (value) => (seconds = value),
+      blob: (blob) => setAudio(blob, false),
+      warning: (message) => {
+        notice =
+          !message || !notice
+            ? message
+            : notice.includes(message)
+              ? notice
+              : notice + '\n' + message;
+      },
+      error: (message) => (error = message),
+      wake: (active) => (wakeActive = active),
+      level: (value, silent) => {
+        level = value;
+        quiet = silent;
+      },
+      limit: () => maxDuration,
+    });
     mounted = true;
     refresh().catch((e) => (error = e.message));
     api('config')
@@ -60,80 +84,19 @@
       .catch(() => {});
   });
   onDestroy(() => {
-    destroyed = true;
-    if (recorder?.state !== 'inactive') recorder?.stop();
-    stopTracks();
+    capture?.dispose();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   });
   async function start() {
-    if (state === 'recording' || state === 'paused' || state === 'requesting')
-      return;
+    if (!capture || capture.active) return;
     clear();
-    state = 'requesting';
+    selected = '';
+    transcript = '';
     error = '';
-    try {
-      if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder)
-        throw new Error(
-          'ضبط در این مرورگر در دسترس نیست. از HTTPS یا بارگذاری فایل استفاده کنید.',
-        );
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (destroyed) {
-        stopTracks();
-        return;
-      }
-      const mime = [
-        'audio/webm;codecs=opus',
-        'audio/mp4',
-        'audio/webm',
-        'audio/ogg;codecs=opus',
-      ].find((m) => MediaRecorder.isTypeSupported(m));
-      recorder = new MediaRecorder(
-        stream,
-        mime ? { mimeType: mime } : undefined,
-      );
-      parts = [];
-      seconds = 0;
-      recorder.ondataavailable = (e) => {
-        if (e.data.size) parts.push(e.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(parts, {
-          type: recorder?.mimeType || 'audio/webm',
-        });
-        if (blob.size && !destroyed) setAudio(blob);
-        state = 'stopped';
-        stopTracks();
-      };
-      recorder.onerror = () => {
-        error = 'ضبط صوت متوقف شد. فایل را بررسی کنید.';
-        stopTracks();
-        state = 'error';
-      };
-      recorder.start(1000);
-      state = 'recording';
-      timer = setInterval(() => {
-        if (state === 'recording') {
-          seconds++;
-          if (seconds >= maxDuration) recorder?.stop();
-        }
-      }, 1000);
-    } catch (e: any) {
-      stopTracks();
-      state = 'idle';
-      error =
-        e.name === 'NotAllowedError'
-          ? 'اجازه دسترسی به میکروفن داده نشد. تنظیمات مرورگر را بررسی کنید.'
-          : e.message;
-    }
+    await capture.start();
   }
   function pause() {
-    if (recorder?.state === 'recording') {
-      recorder.pause();
-      state = 'paused';
-    } else if (recorder?.state === 'paused') {
-      recorder.resume();
-      state = 'recording';
-    }
+    void capture?.togglePause();
   }
   function clear() {
     audio = null;
@@ -141,6 +104,7 @@
     objectUrl = '';
     seconds = 0;
     state = 'idle';
+    notice = '';
   }
   async function persistAudio() {
     if (!audio) return;
@@ -277,11 +241,37 @@
         ? '● در حال ضبط'
         : state === 'paused'
           ? 'مکث'
-          : busy
-            ? 'در حال پردازش…'
-            : 'آماده ضبط'}
+          : state === 'stopping'
+            ? 'آماده‌سازی صوت…'
+            : state === 'requesting'
+              ? 'در انتظار اجازه میکروفن…'
+              : busy
+                ? 'در حال پردازش…'
+                : 'آماده ضبط'}
     </span>
   </div>
+  {#if notice}<div class="alert alert-warning recording-warning" role="alert">
+      {notice}
+    </div>{/if}
+  {#if state === 'recording'}<div class="microphone-monitor" role="status">
+      <span>
+        {level === null
+          ? 'میکروفن متصل است'
+          : quiet
+            ? 'صدایی دریافت نمی‌شود؛ میکروفن را بررسی کنید.'
+            : 'دریافت صدای میکروفن'}
+      </span>
+      {#if level !== null}<progress
+          max="1"
+          value={level}
+          aria-label="سطح صدای میکروفن"
+        ></progress>{/if}
+      <small>
+        {wakeActive
+          ? 'صفحه هنگام ضبط روشن نگه داشته می‌شود.'
+          : 'هنگام ضبط، این صفحه را باز و روشن نگه دارید.'}
+      </small>
+    </div>{/if}
   {#if simple}
     <p class="muted">
       ضبط کنید، سپس «استخراج اطلاعات» را بزنید. ذخیره صوت، تبدیل به متن و تکمیل
@@ -298,14 +288,14 @@
           <button class="btn btn-outline" onclick={pause}>
             {state === 'paused' ? 'ادامه ضبط' : 'مکث'}
           </button>
-          <button class="btn btn-error" onclick={() => recorder?.stop()}>
+          <button class="btn btn-error" onclick={() => capture?.stop()}>
             توقف ضبط
           </button>
         {:else}
           <button
             class="btn btn-primary"
             onclick={start}
-            disabled={!mounted || busy || disabled || state === 'requesting'}
+            disabled={!mounted || busy || disabled || captureBusy}
           >
             ● {state === 'requesting'
               ? 'در انتظار اجازه میکروفن…'
@@ -316,7 +306,12 @@
         {/if}
       </div>
     </div>
-    {#if objectUrl}<audio controls src={objectUrl} class="audio-player"
+    {#if objectUrl}<audio
+        controls
+        preload="metadata"
+        dir="ltr"
+        src={objectUrl}
+        class="audio-player"
       ></audio>{/if}
     <label class="field">
       نوع داده و مجوز ارسال<select
@@ -334,11 +329,10 @@
     <button
       class="btn btn-primary full extract-button"
       onclick={processAll}
-      disabled={busy ||
+      disabled={!mounted ||
+        busy ||
         disabled ||
-        state === 'recording' ||
-        state === 'paused' ||
-        state === 'requesting' ||
+        captureBusy ||
         (!audio && !selected && !transcript.trim())}
     >
       {busy ? phase : 'استخراج اطلاعات'}
@@ -355,7 +349,7 @@
         انتخاب فایل صوتی<input
           type="file"
           accept="audio/*,.mp4,.webm,.ogg"
-          disabled={busy || state === 'recording' || state === 'paused'}
+          disabled={busy || captureBusy}
           onchange={(e) => {
             const file = e.currentTarget.files?.[0];
             if (file) setAudio(file);
@@ -369,7 +363,7 @@
               type="radio"
               name="voice-source"
               checked={selected === r.id}
-              disabled={busy}
+              disabled={busy || captureBusy}
               onchange={() => {
                 clear();
                 selected = r.id;
@@ -378,7 +372,11 @@
               }}
             />
             ضبط {recordings.indexOf(r) + 1}
-          </label><audio controls preload="none" src={'/api/recordings/' + r.id}
+          </label><audio
+            controls
+            dir="ltr"
+            preload="metadata"
+            src={'/api/recordings/' + r.id}
           ></audio>
         </div>
       {/each}
@@ -443,13 +441,13 @@
             {state === 'paused' ? 'ادامه ضبط' : 'مکث'}
           </button><button
             class="btn btn-error"
-            onclick={() => recorder?.stop()}
+            onclick={() => capture?.stop()}
           >
             توقف
           </button>{:else}<button
             class="btn btn-primary"
             onclick={start}
-            disabled={!mounted || busy || disabled || state === 'requesting'}
+            disabled={!mounted || busy || disabled || captureBusy}
           >
             ● {audio ? 'ضبط دوباره' : 'شروع ضبط'}
           </button>{/if}
@@ -459,16 +457,18 @@
       یا فایل صوتی را انتخاب کنید<input
         type="file"
         accept="audio/*,.mp4,.webm,.ogg"
-        disabled={busy ||
-          disabled ||
-          state === 'recording' ||
-          state === 'paused'}
+        disabled={busy || disabled || captureBusy}
         onchange={(e) => {
           const file = e.currentTarget.files?.[0];
           if (file) setAudio(file);
         }}
       />
-    </label>{#if objectUrl}<audio controls src={objectUrl} class="audio-player"
+    </label>{#if objectUrl}<audio
+        controls
+        dir="ltr"
+        preload="metadata"
+        src={objectUrl}
+        class="audio-player"
       ></audio>
       <div class="button-row">
         <button
@@ -503,7 +503,11 @@
                     : 'آماده پردازش'}
             </small>
           </div>
-          <audio controls preload="none" src={'/api/recordings/' + r.id}
+          <audio
+            controls
+            dir="ltr"
+            preload="metadata"
+            src={'/api/recordings/' + r.id}
           ></audio>
           <div class="button-row">
             <button
