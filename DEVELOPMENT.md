@@ -21,12 +21,14 @@
 - [x] Backup integrity and foreign key verification
 - [x] No environment file required; models, encrypted API credentials, limits, prices, retention and session duration managed through the admin panel
 - [x] Production startup without an environment file, persistent sessions/settings after restart, and successful credential decryption after restoring a database/key backup pair
+- [x] Linux Docker build with native-addon prerequisites, 116 tests inside the build container, and final-image SQLite/bcrypt/FFmpeg/FFprobe checks
+- [x] Non-root Docker runtime and health check with `PORT=5183`; build toolchain excluded from the runtime image
 
 Original form image was not supplied. Layout follows the detailed written specification pending visual comparison.
 
 Remaining deployment verification:
 
-- [ ] Run Docker image and Compose on a machine with Docker (not installed on this host).
+- [ ] Verify the target Compose stack's HTTPS proxy, shared network and persistent volumes.
 - [ ] Validate live transcription and extraction with an authorised API key; no paid calls used in automated tests.
 - [ ] Test physical iPhone/Android microphone behaviour and the institution's target browsers.
 - [ ] Review consent, provider settings, deployment security and local legal requirements before enabling real-patient AI.

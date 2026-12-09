@@ -128,7 +128,9 @@ The host port binds to loopback for a same-host HTTPS reverse proxy. The proxy m
 
 The container's `BODY_SIZE_LIMIT=256M` covers the admin panel's maximum 250 MiB upload limit. Set reverse-proxy body limits and processing timeouts accordingly. Use HTTPS in production because session cookies are Secure.
 
-Docker was not installed on the development host, so the image and Compose runtime were not executed here. Native adapter-node production startup and HTTP behaviour are verified separately.
+The dependency build stage installs Python 3, Make and a C++ compiler for native addons such as `better-sqlite3`. Installation also checks SQLite and bcrypt bindings before building the application. These build tools are excluded from the final runtime stage.
+
+The Linux Docker image build, all 116 unit/integration tests in the build container, and isolated production startup were verified through WSL. The final non-root image passes its health check with `PORT=5183`, and SQLite, bcrypt, FFmpeg and FFprobe work in that image. Verify your target Compose stack's proxy, network and persistent-volume configuration separately.
 
 ## Backup and restoration
 

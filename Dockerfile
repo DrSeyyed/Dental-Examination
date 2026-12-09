@@ -1,7 +1,11 @@
 FROM node:24-bookworm-slim AS dependencies
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci \
+    && node --input-type=module -e "import Database from 'better-sqlite3'; import bcrypt from 'bcrypt'; const db=new Database(':memory:'); if(db.prepare('SELECT 1 AS ok').get().ok!==1)process.exit(1); db.close(); if(!bcrypt.compareSync('build-check',bcrypt.hashSync('build-check',4)))process.exit(1)"
 
 FROM dependencies AS builder
 COPY . .
