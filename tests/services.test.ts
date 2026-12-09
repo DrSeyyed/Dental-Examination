@@ -666,6 +666,302 @@ describe('private audio pipeline', () => {
     ).rejects.toMatchObject({ status: 400, code: 'AUDIO_DURATION' });
   });
 });
+describe('voice-first examination review', () => {
+  it('stages an existing patient identity for explicit reuse instead of blocking voice extraction', async () => {
+    const user = await register(profile());
+    const original = sampleExamination();
+    original.patientInformation.nationalId = '0012345678';
+    const existing = createExam(user, original);
+    let row = (
+      await request(user, 'examinations/start', 'POST', { draftId: id() })
+    ).body;
+    const placeholderId = row.patient_id;
+    row.data.patientInformation = original.patientInformation;
+    row.data.examinationInformation.fileNumber =
+      original.examinationInformation.fileNumber;
+    row = (
+      await request(user, `examinations/${row.id}`, 'PUT', {
+        data: row.data,
+        version: row.version,
+      })
+    ).body;
+    expect(row.id).toBeDefined();
+    expect(row.patient_id).toBe(placeholderId);
+    const withoutSelection = await request(
+      user,
+      `examinations/${row.id}/confirm-section`,
+      'POST',
+      { section: 'patient', data: row.data, version: row.version },
+    );
+    expect(withoutSelection.body.error.code).toBe('PATIENT_CONFLICT');
+    const confirmed = await request(
+      user,
+      `examinations/${row.id}/confirm-section`,
+      'POST',
+      {
+        section: 'patient',
+        patientId: existing.patient_id,
+        data: row.data,
+        version: row.version,
+      },
+    );
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.patient_id).toBe(existing.patient_id);
+    expect(
+      db.prepare('SELECT 1 FROM patients WHERE id=?').get(placeholderId),
+    ).toBeUndefined();
+    expect(getExam(user, existing.id).structured_data_json).toBe(
+      existing.structured_data_json,
+    );
+    const matches = await request(user, 'patients?q=0012345678');
+    expect(matches.body.patients).toHaveLength(1);
+  });
+  it('starts without patient data, generates a file number and retries the same draft without duplicates', async () => {
+    const user = await register(profile());
+    const draftId = id();
+    const first = await request(user, 'examinations/start', 'POST', {
+      draftId,
+    });
+    expect(first.status).toBe(201);
+    expect(first.body.data.patientInformation.firstName).toBeNull();
+    expect(first.body.data.examinationInformation.fileNumber).toMatch(
+      /^D-\d{8}-[A-F0-9]{8}$/,
+    );
+    expect(first.body.data.workflow).toMatchObject({
+      mode: 'voice',
+      confirmedSections: [],
+      hasExtraction: false,
+    });
+    const repeated = await request(user, 'examinations/start', 'POST', {
+      draftId,
+    });
+    expect(repeated.body.id).toBe(first.body.id);
+    expect(
+      (db.prepare('SELECT count(*) n FROM examinations').get() as any).n,
+    ).toBe(1);
+    const other = await register(profile(2));
+    expect(
+      (await request(other, 'examinations/start', 'POST', { draftId })).status,
+    ).toBe(404);
+  });
+
+  it('enforces section order, ignores forged confirmations, and invalidates edited sections', async () => {
+    const user = await register(profile());
+    let row = (
+      await request(user, 'examinations/start', 'POST', { draftId: id() })
+    ).body;
+    expect(
+      (
+        await request(user, `examinations/${row.id}/confirm-section`, 'POST', {
+          section: 'patient',
+          data: row.data,
+          version: row.version,
+        })
+      ).body.error.code,
+    ).toBe('REQUIRED_FIELDS');
+    expect(
+      (
+        await request(user, `examinations/${row.id}/confirm-section`, 'POST', {
+          section: 'medical',
+          data: row.data,
+          version: row.version,
+        })
+      ).body.error.code,
+    ).toBe('REVIEW_ORDER');
+    row.data.workflow = {
+      mode: 'standard',
+      hasExtraction: true,
+      confirmedSections: ['patient', 'clinical', 'medical', 'treatment'],
+      assumedPaths: [],
+    };
+    row = (
+      await request(user, `examinations/${row.id}`, 'PUT', {
+        data: row.data,
+        version: row.version,
+      })
+    ).body;
+    expect(row.data.workflow.mode).toBe('voice');
+    expect(row.data.workflow.confirmedSections).toEqual([]);
+    expect(row.data.workflow.hasExtraction).toBe(false);
+    expect(
+      (
+        await request(user, `examinations/${row.id}/finalise`, 'POST', {
+          reviewed: true,
+          version: row.version,
+        })
+      ).body.error.code,
+    ).toBe('REVIEW_REQUIRED');
+    row.data.patientInformation.firstName = 'Fictional';
+    row.data.patientInformation.lastName = 'Patient';
+    for (const section of ['patient', 'clinical', 'medical', 'treatment']) {
+      const confirmed = await request(
+        user,
+        `examinations/${row.id}/confirm-section`,
+        'POST',
+        { section, data: row.data, version: row.version },
+      );
+      expect(confirmed.status).toBe(200);
+      row = confirmed.body;
+    }
+    const stale = await request(
+      user,
+      `examinations/${row.id}/confirm-section`,
+      'POST',
+      { section: 'patient', data: row.data, version: row.version - 1 },
+    );
+    expect(stale.body.error.code).toBe('VERSION_CONFLICT');
+    row.data.medicalHistory.asthma = {
+      status: 'positive',
+      details: 'New explicit finding',
+    };
+    row = (
+      await request(user, `examinations/${row.id}`, 'PUT', {
+        data: row.data,
+        version: row.version,
+      })
+    ).body;
+    expect(row.data.workflow.confirmedSections).not.toContain('medical');
+    expect(row.data.workflow.confirmedSections).toContain('patient');
+    expect(
+      (
+        await request(user, `examinations/${row.id}/finalise`, 'POST', {
+          reviewed: true,
+          version: row.version,
+        })
+      ).body.error.code,
+    ).toBe('REVIEW_REQUIRED');
+  });
+
+  it('applies dictation and marked defaults to a draft, confirms each section and resets reviews on correction', async () => {
+    const user = await register(profile());
+    let row = (
+      await request(user, 'examinations/start', 'POST', { draftId: id() })
+    ).body;
+    const transcript =
+      'بیمار ساختگی آزمایشی به پنی سیلین حساسیت دارد و دندان ۲۷ نیاز به درمان ریشه دارد';
+    const shared = {
+      evidence: transcript,
+      reason: 'Explicit fictional dictation',
+    };
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: {
+        changes: [
+          {
+            kind: 'patient',
+            path: 'firstName',
+            action: 'replace',
+            value: 'ساختگی',
+            ...shared,
+          },
+          {
+            kind: 'patient',
+            path: 'lastName',
+            action: 'replace',
+            value: 'آزمایشی',
+            ...shared,
+          },
+          {
+            kind: 'medical',
+            path: 'allergies',
+            action: 'replace',
+            value: { status: 'positive', details: 'Penicillin' },
+            ...shared,
+          },
+          {
+            kind: 'treatment',
+            path: 'endodontic',
+            action: 'add',
+            value: {
+              status: 'indicated',
+              procedures: [
+                { name: 'Root canal treatment', teeth: [27], notes: null },
+              ],
+              description: null,
+              notes: null,
+              consultation: null,
+            },
+            ...shared,
+          },
+        ],
+        warnings: [],
+      },
+      usage: {},
+    });
+    const proposal = await extract(
+      user,
+      row.id,
+      transcript,
+      'fictional',
+      row.version,
+    );
+    const applied = await request(
+      user,
+      `examinations/${row.id}/apply-changes`,
+      'POST',
+      {
+        proposalId: proposal.id,
+        accepted: [0, 1, 2, 3],
+        version: row.version,
+        assumeUnmentioned: true,
+      },
+    );
+    expect(applied.status).toBe(200);
+    row = applied.body;
+    expect(row.status).toBe('pending_review');
+    expect(row.data.workflow).toMatchObject({
+      mode: 'voice',
+      hasExtraction: true,
+      confirmedSections: [],
+    });
+    expect(row.data.workflow.assumedPaths).toHaveLength(32);
+    expect(row.data.patientInformation.dateOfBirth).toBeNull();
+    expect(row.data.medicalHistory.allergies.status).toBe('positive');
+    expect(row.data.medicalHistory.diabetesMellitus.status).toBe('negative');
+    expect(row.data.treatmentPlan.endodontic.procedures[0].teeth).toEqual([27]);
+    expect(row.data.treatmentPlan.surgical.status).toBe('not_indicated');
+    expect(row.data.workflow.assumedPaths).not.toContain(
+      'medicalHistory.allergies',
+    );
+    for (const section of ['patient', 'clinical', 'medical', 'treatment']) {
+      const confirmed = await request(
+        user,
+        `examinations/${row.id}/confirm-section`,
+        'POST',
+        { section, data: row.data, version: row.version },
+      );
+      expect(confirmed.status).toBe(200);
+      row = confirmed.body;
+    }
+    const final = await request(
+      user,
+      `examinations/${row.id}/finalise`,
+      'POST',
+      { reviewed: true, version: row.version },
+    );
+    expect(final.status).toBe(200);
+    expect(final.body.status).toBe('finalised');
+    const audit = db
+      .prepare(
+        "SELECT action FROM audit_logs WHERE resource_id=? AND action LIKE 'confirm_%'",
+      )
+      .all(row.id);
+    expect(audit).toHaveLength(4);
+    const reopened = await request(
+      user,
+      `examinations/${row.id}/reopen`,
+      'POST',
+      {
+        reason: 'Fictional correction for testing',
+        version: final.body.version,
+      },
+    );
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.data.workflow.confirmedSections).toEqual([]);
+    expect(reopened.body.data.medicalHistory.allergies.status).toBe('positive');
+  });
+});
+
 describe('mocked strict extraction', () => {
   it('proposes supported Persian findings without applying until accepted; duplicate extraction reuses proposal', async () => {
     const u = await register(profile());

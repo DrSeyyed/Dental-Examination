@@ -102,6 +102,9 @@
         {#each column as [key, label] (key)}<div class="medical-paper-item">
             <span class="history-mark">
               {mark[data.medicalHistory[key].status]}
+              {#if data.workflow.assumedPaths.includes('medicalHistory.' + key)}<sup>
+                  *
+                </sup>{/if}
             </span><span>
               {label}{#if data.medicalHistory[key].details}: {data
                   .medicalHistory[key].details}{/if}
@@ -115,8 +118,26 @@
   </div>
   <h3 class="paper-section">Mucosal Lesion Record</h3>
   <div class="lesion-grid">
-    <div><b>Lesion Diagnosis:</b> {value(data.mucosalLesions.diagnosis)}</div>
-    <div><b>Treatment Plan:</b> {value(data.mucosalLesions.treatmentPlan)}</div>
+    <div>
+      <b>
+        Lesion Diagnosis{data.workflow.assumedPaths.includes(
+          'mucosalLesions.diagnosis',
+        )
+          ? '*'
+          : ''}:
+      </b>
+      {value(data.mucosalLesions.diagnosis)}
+    </div>
+    <div>
+      <b>
+        Treatment Plan{data.workflow.assumedPaths.includes(
+          'mucosalLesions.treatmentPlan',
+        )
+          ? '*'
+          : ''}:
+      </b>
+      {value(data.mucosalLesions.treatmentPlan)}
+    </div>
   </div>
   <h3 class="paper-section">Suggested Treatment Plan</h3>
   <div class="treatment-paper-grid">
@@ -129,6 +150,9 @@
             {mark[data.treatmentPlan[key].status]}
           </span>
           {treatmentLabels[key]}
+          {#if data.workflow.assumedPaths.includes('treatmentPlan.' + key)}<sup>
+              *
+            </sup>{/if}
         </h4>
         {#if data.treatmentPlan[key].description}<p>
             {data.treatmentPlan[key].description}
@@ -155,6 +179,11 @@
         </div>
       </section>{/each}
   </div>
+  {#if data.workflow.assumedPaths.length}<p class="paper-assumption-note">
+      * Default for information not stated in dictation; {status === 'finalised'
+        ? 'confirmed during section review.'
+        : 'awaiting confirmation.'}
+    </p>{/if}
   <div class="patient-declaration">
     I, ........................................................, hereby confirm,
     being of sound mind and in full possession of my mental faculties, that the

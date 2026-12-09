@@ -17,6 +17,7 @@ import {
 import { ApiError, fail, body, rateLimit } from '#lib/server/security';
 import {
   createExam,
+  createVoiceExam,
   getExam,
   listExams,
   readExam,
@@ -24,8 +25,13 @@ import {
   revision,
   patientData,
 } from '#lib/server/examinations';
-import { examinationSchema } from '#lib/schemas/examination';
-import { applyChanges, extractionSchema } from '#lib/schemas/ai-extraction';
+import { examinationSchema, reviewSections } from '#lib/schemas/examination';
+import {
+  applyChanges,
+  changePath,
+  extractionSchema,
+} from '#lib/schemas/ai-extraction';
+import { defaultUnmentioned } from '#lib/utils/review-workflow';
 import {
   recording,
   recordingList,
@@ -205,12 +211,18 @@ const handler: RequestHandler = async (event) => {
     }
     if (key === 'patients' && method === 'GET') {
       const q = (url.searchParams.get('q') || '').slice(0, 200);
+      const firstName = (url.searchParams.get('firstName') || '')
+        .trim()
+        .slice(0, 200);
+      const lastName = (url.searchParams.get('lastName') || '')
+        .trim()
+        .slice(0, 200);
       return ok({
         patients: db
           .prepare(
-            'SELECT * FROM patients WHERE owner_user_id=? AND (patient_file_number=? OR national_id=?) LIMIT 10',
+            "SELECT * FROM patients WHERE owner_user_id=? AND (patient_file_number=? OR national_id=? OR (?<>'' AND ?<>'' AND first_name=? AND last_name=?)) LIMIT 10",
           )
-          .all(user.id, q, q)
+          .all(user.id, q, q, firstName, lastName, firstName, lastName)
           .map((p: any) => ({
             id: p.id,
             fileNumber: p.patient_file_number,
@@ -231,6 +243,10 @@ const handler: RequestHandler = async (event) => {
           )
           .all(path[1], user.id),
       });
+    }
+    if (key === 'examinations/start' && method === 'POST') {
+      const p = await body(request, z.object({ draftId: z.uuid() }).strict());
+      return ok(readExam(createVoiceExam(user, p.draftId)), 201);
     }
     if (key === 'examinations') {
       if (method === 'GET')
@@ -293,6 +309,33 @@ const handler: RequestHandler = async (event) => {
           return ok({ success: true });
         }
       }
+      if (path[2] === 'confirm-section' && method === 'POST') {
+        const p = await body(
+          request,
+          z
+            .object({
+              section: z.enum(reviewSections),
+              data: examinationSchema,
+              version: z.number().int(),
+              patientId: z.uuid().optional(),
+            })
+            .strict(),
+        );
+        return ok(
+          readExam(
+            saveExam(
+              user,
+              examId,
+              p.data,
+              p.version,
+              `review_${p.section}`,
+              true,
+              p.section,
+              p.patientId,
+            ),
+          ),
+        );
+      }
       if (path[2] === 'finalise' && method === 'POST') {
         const p = await body(
           request,
@@ -309,6 +352,17 @@ const handler: RequestHandler = async (event) => {
         const data = examinationSchema.parse(
           JSON.parse(e.structured_data_json),
         );
+        if (
+          data.workflow.mode === 'voice' &&
+          !reviewSections.every((section) =>
+            data.workflow.confirmedSections.includes(section),
+          )
+        )
+          fail(
+            400,
+            'REVIEW_REQUIRED',
+            'همه بخش‌ها را به ترتیب بررسی و تأیید کنید.',
+          );
         if (data.reviewWarnings.length)
           fail(
             400,
@@ -350,14 +404,18 @@ const handler: RequestHandler = async (event) => {
           e.version !== p.version
         )
           fail(409, 'VERSION_CONFLICT', 'وضعیت پرونده تغییر کرده است.');
+        const reopened = examinationSchema.parse(
+          JSON.parse(e.structured_data_json),
+        );
+        reopened.workflow.confirmedSections = [];
         db.transaction(() => {
           db.prepare(
-            "UPDATE examinations SET status='draft',finalised_at=NULL,updated_at=?,version=version+1 WHERE id=?",
-          ).run(now(), examId);
+            "UPDATE examinations SET status='draft',finalised_at=NULL,updated_at=?,version=version+1,structured_data_json=? WHERE id=?",
+          ).run(now(), JSON.stringify(reopened), examId);
           revision(
             examId,
             e.version + 1,
-            JSON.parse(e.structured_data_json),
+            reopened,
             'explicit_revision',
             user.id,
           );
@@ -415,6 +473,7 @@ const handler: RequestHandler = async (event) => {
               proposalId: z.uuid(),
               accepted: z.array(z.number().int().nonnegative()).max(100),
               version: z.number().int(),
+              assumeUnmentioned: z.boolean().optional(),
             })
             .strict(),
         );
@@ -441,14 +500,33 @@ const handler: RequestHandler = async (event) => {
             });
             if (p.accepted.some((i) => i >= parsed.changes.length))
               fail(400, 'INVALID_CHANGE', 'تغییر انتخاب‌شده معتبر نیست.');
-            const data = applyChanges(
-              JSON.parse(e.structured_data_json),
-              [...new Set(p.accepted)].map((i) => parsed.changes[i]),
+            const selectedChanges = [...new Set(p.accepted)].map(
+              (i) => parsed.changes[i],
             );
+            let data = applyChanges(
+              JSON.parse(e.structured_data_json),
+              selectedChanges,
+            );
+            if (p.assumeUnmentioned) {
+              if (data.workflow.mode !== 'voice')
+                fail(
+                  400,
+                  'REVIEW_MODE',
+                  'پیش‌فرض‌ها مخصوص روند مرحله‌ای هستند.',
+                );
+              data = defaultUnmentioned(data, selectedChanges.map(changePath));
+            }
             data.reviewWarnings = [
               ...new Set([...data.reviewWarnings, ...parsed.warnings]),
             ];
-            const saved = saveExam(user, examId, data, p.version, 'ai', true);
+            const saved = saveExam(
+              user,
+              examId,
+              data,
+              p.version,
+              p.assumeUnmentioned ? 'voice-ai' : 'ai',
+              true,
+            );
             db.prepare(
               "UPDATE ai_proposals SET status='applied' WHERE id=?",
             ).run(p.proposalId);

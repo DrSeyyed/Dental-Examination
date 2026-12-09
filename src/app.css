@@ -1843,3 +1843,137 @@ main {
     print-color-adjust: exact;
   }
 }
+
+.paper-assumption-note {
+  font-size: 8px;
+  line-height: 1.35;
+  margin: 4px 0;
+}
+@media screen {
+  .voice-start,
+  .guided-exam {
+    max-width: 950px;
+    margin-inline: auto;
+  }
+  .voice-start {
+    max-width: 750px;
+  }
+  .voice-options {
+    margin: 18px 0;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+  }
+  .voice-options summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .voice-options[open] summary {
+    margin-bottom: 15px;
+  }
+  .exam-steps {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 0 16px;
+    margin-bottom: 18px;
+  }
+  .exam-steps button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: white;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .exam-steps button span {
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    background: #f1f5f6;
+  }
+  .exam-steps button.current {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: #edf9f8;
+  }
+  .exam-steps button.confirmed {
+    color: var(--primary);
+  }
+  .exam-steps button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .confirmation-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    color: var(--primary);
+    padding: 12px 0;
+  }
+  .assumption-note,
+  .assumption-label {
+    color: #8b5c12;
+    background: #fff8e9;
+    border-radius: 6px;
+    padding: 4px 8px;
+  }
+  .assumption-label {
+    display: block;
+    font-size: 10px;
+    width: fit-content;
+    margin-top: 4px;
+    direction: rtl;
+  }
+  .guided-actions {
+    position: sticky;
+    bottom: 10px;
+    z-index: 10;
+  }
+  .guided-complete .btn {
+    margin: 8px 0 8px 8px;
+  }
+  .treatment-review {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 12px 0;
+    overflow: hidden;
+  }
+  .treatment-review > summary {
+    padding: 14px 16px;
+    cursor: pointer;
+    background: #f8fbfb;
+  }
+  .treatment-review > summary b {
+    color: var(--primary);
+    margin-inline-start: 12px;
+  }
+  .treatment-review .treatment-editor {
+    margin: 0;
+    border: 0;
+  }
+  @media (max-width: 600px) {
+    .exam-steps {
+      max-width: 100%;
+    }
+    .exam-steps button {
+      flex-basis: 110px;
+      font-size: 10px;
+      padding: 8px;
+    }
+    .guided-actions .btn {
+      white-space: normal;
+    }
+    .guided-exam .section-heading {
+      flex-wrap: wrap;
+    }
+  }
+}

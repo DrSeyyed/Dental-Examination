@@ -6,8 +6,11 @@ import {
   examinationSchema,
   normaliseExam,
   blankExamination,
+  reviewSections,
+  type ReviewSection,
   type Examination,
 } from '#lib/schemas/examination';
+import { fieldValue, sectionContent } from '#lib/utils/review-workflow';
 export type ExamRow = {
   id: string;
   patient_id: string;
@@ -148,12 +151,19 @@ export function createExam(
   user: PublicUser,
   data?: Examination,
   patientId?: string,
+  requestedExamId?: string,
 ) {
   return db.transaction(() => {
     let exam = data
       ? normaliseExam(examinationSchema.parse(data))
       : blankExamination(snapshot(user));
     exam.studentInformation = snapshot(user);
+    exam.workflow = {
+      mode: requestedExamId ? 'voice' : 'standard',
+      hasExtraction: false,
+      confirmedSections: [],
+      assumedPaths: [],
+    };
     if (patientId) {
       const p = db
         .prepare('SELECT * FROM patients WHERE id=? AND owner_user_id=?')
@@ -169,7 +179,7 @@ export function createExam(
       };
     }
     const patient = savePatient(user.id, exam, patientId);
-    const examId = id();
+    const examId = requestedExamId || id();
     db.prepare(
       'INSERT INTO examinations (id,patient_id,student_id,student_information_snapshot,examination_date,structured_data_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
     ).run(
@@ -185,6 +195,27 @@ export function createExam(
     revision(examId, 1, exam, 'created', user.id);
     audit(user.id, 'create', 'examination', examId);
     return getExam(user, examId);
+  })();
+}
+export function createVoiceExam(user: PublicUser, draftId: string) {
+  return db.transaction(() => {
+    const existing = db
+      .prepare('SELECT id FROM examinations WHERE id=?')
+      .get(draftId);
+    if (existing) {
+      const row = getExam(user, draftId, true);
+      if (readExam(row).data.workflow.mode !== 'voice')
+        fail(
+          409,
+          'DRAFT_CONFLICT',
+          'این شناسه برای معاینه دیگری استفاده شده است.',
+        );
+      return row;
+    }
+    const exam = blankExamination(snapshot(user));
+    exam.examinationInformation.fileNumber = `D-${now().slice(0, 10).replaceAll('-', '')}-${draftId.slice(0, 8).toUpperCase()}`;
+    exam.workflow.mode = 'voice';
+    return createExam(user, exam, undefined, draftId);
   })();
 }
 export function revision(
@@ -211,6 +242,8 @@ export function saveExam(
   version: number,
   source = 'manual',
   pending = false,
+  confirmedSection?: ReviewSection,
+  selectedPatientId?: string,
 ) {
   return db.transaction(() => {
     const old = getExam(user, examId, true);
@@ -227,23 +260,111 @@ export function saveExam(
         'پرونده در پنجره دیگری تغییر کرده است. صفحه را تازه کنید.',
       );
     const data = normaliseExam(examinationSchema.parse(input));
+    const previous = examinationSchema.parse(
+      JSON.parse(old.structured_data_json),
+    );
+    const previousWorkflow = previous.workflow;
+    data.workflow =
+      source === 'voice-ai'
+        ? {
+            ...previousWorkflow,
+            hasExtraction: true,
+            confirmedSections: [],
+            assumedPaths: data.workflow.assumedPaths,
+          }
+        : {
+            ...previousWorkflow,
+            confirmedSections: previousWorkflow.confirmedSections.filter(
+              (section) =>
+                JSON.stringify(sectionContent(previous, section)) ===
+                JSON.stringify(sectionContent(data, section)),
+            ),
+            assumedPaths: previousWorkflow.assumedPaths.filter(
+              (path) =>
+                JSON.stringify(fieldValue(previous, path)) ===
+                JSON.stringify(fieldValue(data, path)),
+            ),
+          };
+    if (confirmedSection) {
+      if (data.workflow.mode !== 'voice')
+        fail(
+          400,
+          'REVIEW_MODE',
+          'این معاینه از روند مرحله‌ای استفاده نمی‌کند.',
+        );
+      const prerequisites = reviewSections.slice(
+        0,
+        reviewSections.indexOf(confirmedSection),
+      );
+      if (
+        !prerequisites.every((section) =>
+          data.workflow.confirmedSections.includes(section),
+        )
+      )
+        fail(400, 'REVIEW_ORDER', 'ابتدا بخش‌های قبلی را بررسی و تأیید کنید.');
+      if (
+        confirmedSection === 'patient' &&
+        (!data.patientInformation.firstName?.trim() ||
+          !data.patientInformation.lastName?.trim())
+      )
+        fail(
+          400,
+          'REQUIRED_FIELDS',
+          'نام و نام خانوادگی بیمار را در این مرحله کامل کنید.',
+        );
+      data.workflow.confirmedSections = [
+        ...new Set([...data.workflow.confirmedSections, confirmedSection]),
+      ];
+    }
     data.studentInformation = JSON.parse(old.student_information_snapshot);
-    savePatient(user.id, data, old.patient_id);
+    let patientId = old.patient_id;
+    if (selectedPatientId) {
+      if (confirmedSection !== 'patient')
+        fail(
+          400,
+          'PATIENT_SELECTION',
+          'بیمار قبلی را در مرحله اطلاعات بیمار انتخاب کنید.',
+        );
+      if (
+        !db
+          .prepare('SELECT 1 FROM patients WHERE id=? AND owner_user_id=?')
+          .get(selectedPatientId, user.id)
+      )
+        fail(404, 'NOT_FOUND', 'بیمار یافت نشد.');
+      patientId = selectedPatientId;
+    }
+    // Keep dictated identity in the draft until the patient page is confirmed.
+    if (
+      data.workflow.mode !== 'voice' ||
+      data.workflow.confirmedSections.includes('patient')
+    )
+      savePatient(user.id, data, patientId);
     const next = version + 1;
     db.prepare(
-      'UPDATE examinations SET structured_data_json=?,examination_date=?,version=?,status=?,updated_at=? WHERE id=?',
+      'UPDATE examinations SET structured_data_json=?,examination_date=?,version=?,status=?,updated_at=?,patient_id=? WHERE id=?',
     ).run(
       JSON.stringify(data),
       data.examinationInformation.examinationDate,
       next,
       pending ? 'pending_review' : old.status,
       now(),
+      patientId,
       examId,
     );
+    if (patientId !== old.patient_id) {
+      audit(user.id, 'reuse_patient', 'patient', patientId);
+      db.prepare(
+        "DELETE FROM patients WHERE id=? AND owner_user_id=? AND first_name IS NULL AND last_name IS NULL AND patient_file_number LIKE 'D-%' AND NOT EXISTS (SELECT 1 FROM examinations WHERE patient_id=patients.id)",
+      ).run(old.patient_id, user.id);
+    }
     revision(examId, next, data, source, user.id);
     audit(
       user.id,
-      source === 'ai' ? 'apply_ai_changes' : 'save',
+      source === 'ai' || source === 'voice-ai'
+        ? 'apply_ai_changes'
+        : confirmedSection
+          ? `confirm_${confirmedSection}`
+          : 'save',
       'examination',
       examId,
     );

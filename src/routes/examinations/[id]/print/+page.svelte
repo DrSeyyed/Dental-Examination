@@ -1,6 +1,14 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import PrintForm from '#lib/components/print/PrintForm.svelte';
   export let data;
+  onMount(() => {
+    if (
+      data.exam.status === 'finalised' &&
+      new URL(location.href).searchParams.get('print') === '1'
+    )
+      document.fonts.ready.then(() => window.print());
+  });
 </script>
 
 <div class="print-toolbar no-print">

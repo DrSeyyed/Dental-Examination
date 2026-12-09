@@ -12,7 +12,9 @@ test('fictional sample prints on A4 with the required treatment layout and fixed
   const paper = page.locator('.examination-paper');
   await expect(paper).toHaveCSS('direction', 'ltr');
   expect(
-    await page.locator('.treatment-paper-cell h4').allTextContents(),
+    (await page.locator('.treatment-paper-cell h4').allTextContents()).map(
+      (text) => text.trim(),
+    ),
   ).toEqual(expect.arrayContaining(['? Fixed Prosthodontic Treatment']));
   const diagrams = page.locator('.palmer-diagram');
   await expect(diagrams).toHaveCount(3);
@@ -110,6 +112,9 @@ test('student can register, manually complete a record, select teeth, finalise, 
   await page.getByRole('button', { name: 'ایجاد حساب', exact: true }).click();
   await expect(page).toHaveURL(/dashboard/);
   await page.locator('a[href="/examinations/new"]').first().click();
+  await page
+    .getByRole('button', { name: 'ورود دستی اطلاعات', exact: true })
+    .click();
   await page
     .getByLabel('شماره پرونده', { exact: true })
     .fill('BROWSER-' + suffix);

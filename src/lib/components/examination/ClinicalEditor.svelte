@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Examination } from '#lib/schemas/examination';
-  import { treatmentKeys } from '#lib/schemas/examination';
+  import { treatmentKeys, treatmentLabels } from '#lib/schemas/examination';
   import PatientFields from './PatientFields.svelte';
   import MedicalHistory from './MedicalHistory.svelte';
   import TreatmentSection from '../dental/TreatmentSection.svelte';
@@ -8,6 +8,7 @@
   export let tab = 'patient';
   export let disabled = false;
   export let changedPaths: string[] = [];
+  export let showTabs = true;
   const tabs = [
     ['patient', 'اطلاعات بیمار'],
     ['clinical', 'شرح بالینی'],
@@ -18,17 +19,21 @@
 </script>
 
 <section class="panel clinical-panel">
-  <div class="editor-tabs" role="tablist" aria-label="بخش‌های معاینه">
-    {#each tabs as [key, label] (key)}<button
-        type="button"
-        role="tab"
-        aria-selected={tab === key}
-        class:active={tab === key}
-        onclick={() => (tab = key)}
-      >
-        {label}
-      </button>{/each}
-  </div>
+  {#if showTabs}<div
+      class="editor-tabs"
+      role="tablist"
+      aria-label="بخش‌های معاینه"
+    >
+      {#each tabs as [key, label] (key)}<button
+          type="button"
+          role="tab"
+          aria-selected={tab === key}
+          class:active={tab === key}
+          onclick={() => (tab = key)}
+        >
+          {label}
+        </button>{/each}
+    </div>{/if}
   <fieldset {disabled} class="editor-content">
     {#if tab === 'patient'}<h2>اطلاعات بیمار و معاینه</h2>
       <p class="muted">نام و نشانی با زبان اصلی حفظ می‌شوند.</p>
@@ -58,6 +63,12 @@
             bind:value={data.historyOfPresentIllness}></textarea>
         </label>
         <h3>Mucosal Lesion Record</h3>
+        {#if data.workflow.assumedPaths.some( (path) => path.startsWith('mucosalLesions.') )}
+          <p class="assumption-note">
+            این بخش در ضبط ذکر نشده و با پیش‌فرض «بدون ضایعه / بدون نیاز به
+            درمان» تکمیل شده است؛ بررسی و در صورت نیاز اصلاح کنید.
+          </p>
+        {/if}
         <label
           class="field"
           class:ai-changed={changedPaths.includes('mucosalLesions.diagnosis')}
@@ -86,11 +97,30 @@
         دندان‌ها برای هر پروسیجر جداگانه انتخاب می‌شوند. سمت راست بیمار همیشه
         سمت چپ نمودار است.
       </p>
-      {#each treatmentKeys as key (key)}<TreatmentSection
-          bind:data
-          category={key}
-          {changedPaths}
-        />{/each}{:else}<h2>بررسی پیش از تأیید</h2>
+      {#each treatmentKeys as key (key)}
+        {#if !showTabs && data.workflow.mode === 'voice'}
+          <details
+            class="treatment-review"
+            open={data.treatmentPlan[key].status === 'indicated'}
+          >
+            <summary>
+              <span>{treatmentLabels[key]}</span><b>
+                {data.treatmentPlan[key].status === 'indicated'
+                  ? 'نیاز دارد'
+                  : data.treatmentPlan[key].status === 'not_indicated'
+                    ? 'نیاز ندارد'
+                    : 'نامشخص'}
+              </b>
+              {#if data.workflow.assumedPaths.includes('treatmentPlan.' + key)}<small
+                  class="assumption-label"
+                >
+                  پیش‌فرض · ذکر نشده
+                </small>{/if}
+            </summary>
+            <TreatmentSection bind:data category={key} {changedPaths} />
+          </details>
+        {:else}<TreatmentSection bind:data category={key} {changedPaths} />{/if}
+      {/each}{:else}<h2>بررسی پیش از تأیید</h2>
       <p class="muted">
         ابهام‌ها را با اطلاعات معتبر رفع کنید. حذف هشدار به معنای تأیید بالینی
         شما است.

@@ -5,15 +5,26 @@
 </script>
 
 <p class="muted">
-  فقط یافته‌های بررسی‌شده را مثبت یا منفی ثبت کنید؛ موارد ذکرنشده نامشخص
-  می‌مانند.
+  {#if data.workflow.mode === 'voice'}
+    موارد ذکرنشده با پیش‌فرض منفی مشخص شده‌اند. همه موارد را پیش از تأیید این
+    بخش بررسی کنید.
+  {:else}
+    فقط یافته‌های بررسی‌شده را مثبت یا منفی ثبت کنید؛ موارد ذکرنشده نامشخص
+    می‌مانند.
+  {/if}
 </p>
 <div class="medical-editor" dir="ltr">
   {#each medicalColumns.flat() as [key, label] (key)}<div
       class="medical-row"
       class:ai-changed={changedPaths.includes('medicalHistory.' + key)}
     >
-      <label for={'med-' + key}>{label}</label><select
+      <label for={'med-' + key}>
+        {label}{#if data.workflow.assumedPaths.includes('medicalHistory.' + key)}<small
+            class="assumption-label"
+          >
+            پیش‌فرض · ذکر نشده
+          </small>{/if}
+      </label><select
         id={'med-' + key}
         class="select select-bordered select-sm"
         bind:value={data.medicalHistory[key].status}

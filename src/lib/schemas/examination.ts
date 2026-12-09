@@ -141,6 +141,21 @@ export const clinicalSchema = z
     reviewWarnings: z.array(z.string().max(1000)).max(100),
   })
   .strict();
+export const reviewSections = [
+  'patient',
+  'clinical',
+  'medical',
+  'treatment',
+] as const;
+export type ReviewSection = (typeof reviewSections)[number];
+export const workflowSchema = z
+  .object({
+    mode: z.enum(['standard', 'voice']),
+    hasExtraction: z.boolean(),
+    confirmedSections: z.array(z.enum(reviewSections)).max(4),
+    assumedPaths: z.array(z.string().max(120)).max(40),
+  })
+  .strict();
 export const examinationSchema = clinicalSchema
   .extend({
     studentInformation: z
@@ -154,6 +169,12 @@ export const examinationSchema = clinicalSchema
       .object({ fileNumber: z.string().max(100), examinationDate: date })
       .strict(),
     patientInformation: patientSchema,
+    workflow: workflowSchema.default({
+      mode: 'standard',
+      hasExtraction: false,
+      confirmedSections: [],
+      assumedPaths: [],
+    }),
   })
   .strict();
 export type Examination = z.infer<typeof examinationSchema>;
@@ -163,6 +184,12 @@ export function blankExamination(
 ): Examination {
   return {
     studentInformation: student,
+    workflow: {
+      mode: 'standard',
+      hasExtraction: false,
+      confirmedSections: [],
+      assumedPaths: [],
+    },
     examinationInformation: {
       fileNumber: '',
       examinationDate: new Date().toISOString().slice(0, 10),

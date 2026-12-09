@@ -270,6 +270,7 @@ export async function extract(
       studentInformation: _s,
       examinationInformation: _e,
       patientInformation: _p,
+      workflow: _workflow,
       ...clinical
     } = exam;
     const result = await api.responses.parse({

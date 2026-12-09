@@ -60,7 +60,7 @@ export function recording(
 export function recordingList(examId: string) {
   return db
     .prepare(
-      'SELECT id,mime_type,file_size,duration,transcript,processing_status,created_at,deleted_at FROM recordings WHERE examination_id=? ORDER BY created_at',
+      'SELECT id,mime_type,file_size,duration,transcript,processing_status,created_at,deleted_at,consent_type FROM recordings WHERE examination_id=? ORDER BY created_at',
     )
     .all(examId);
 }

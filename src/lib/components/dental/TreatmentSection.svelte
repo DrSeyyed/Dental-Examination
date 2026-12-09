@@ -18,6 +18,11 @@
 >
   <div class="section-heading">
     <h3>{treatmentLabels[category]}</h3>
+    {#if data.workflow.assumedPaths.includes('treatmentPlan.' + category)}<small
+        class="assumption-label"
+      >
+        پیش‌فرض: نیازی ذکر نشده است
+      </small>{/if}
     <select
       class="select select-bordered select-sm"
       aria-label={treatmentLabels[category] + ' status'}
