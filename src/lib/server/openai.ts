@@ -1,24 +1,26 @@
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
-import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { db, id, now, audit } from './db';
-import { numberEnv, config } from './config';
+import { getSystemSettings, getOpenAIKey } from './settings';
 import { fail, rateLimit } from './security';
 import { getExam } from './examinations';
 import { recording, chunks } from './audio';
+import { transcribeFile, usesAudioChat } from './transcription';
 import type { PublicUser } from './auth';
 import { extractionSchema } from '#lib/schemas/ai-extraction';
 import type { Examination } from '#lib/schemas/examination';
 function client() {
-  if (!process.env.OPENAI_API_KEY)
+  const key = getOpenAIKey();
+  if (!key)
     fail(
       503,
       'AI_NOT_CONFIGURED',
       'کلید سرویس هوش مصنوعی در سرور تنظیم نشده است.',
     );
   return new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
+    apiKey: key,
     timeout: 180000,
     maxRetries: 0,
   });
@@ -26,7 +28,7 @@ function client() {
 function consentCheck(consent: string) {
   if (!['fictional', 'deidentified', 'authorised'].includes(consent))
     fail(400, 'CONSENT_REQUIRED', 'مجوز ارسال داده را تأیید کنید.');
-  if (consent !== 'fictional' && !config.realAI)
+  if (consent !== 'fictional' && !getSystemSettings().realPatientAIEnabled)
     fail(
       403,
       'REAL_PATIENT_AI_DISABLED',
@@ -42,7 +44,7 @@ function dailyQuota(user: PublicUser) {
       )
       .get(user.id, new Date().toISOString().slice(0, 10)) as { n: number }
   ).n;
-  if (n >= numberEnv('AI_REQUESTS_PER_DAY', 40))
+  if (n >= getSystemSettings().aiRequestsPerDay)
     fail(429, 'DAILY_LIMIT', 'سهمیه روزانه پردازش تکمیل شده است.');
 }
 function startLog(
@@ -61,22 +63,29 @@ function startLog(
 function finishLog(
   logId: string,
   start: number,
-  metrics: { input?: number; output?: number; duration?: number },
+  metrics: {
+    input?: number;
+    output?: number;
+    duration?: number;
+    cost?: number | null;
+  },
   code?: string,
 ) {
-  const pricing = (key: string) =>
-    process.env[key]?.trim() ? numberEnv(key, 0) : null;
-  const a = pricing('TRANSCRIPTION_COST_PER_MINUTE'),
-    b = pricing('EXTRACTION_INPUT_COST_PER_MILLION'),
-    c = pricing('EXTRACTION_OUTPUT_COST_PER_MILLION');
+  const settings = getSystemSettings();
+  const a = settings.transcriptionCostPerMinute,
+    b = settings.extractionInputCostPerMillion,
+    c = settings.extractionOutputCostPerMillion;
   const cost =
-    metrics.duration !== undefined
-      ? a === null
-        ? null
-        : (metrics.duration / 60) * a
-      : b === null || c === null
-        ? null
-        : ((metrics.input || 0) / 1e6) * b + ((metrics.output || 0) / 1e6) * c;
+    metrics.cost !== undefined
+      ? metrics.cost
+      : metrics.duration !== undefined
+        ? a === null
+          ? null
+          : (metrics.duration / 60) * a
+        : b === null || c === null
+          ? null
+          : ((metrics.input || 0) / 1e6) * b +
+            ((metrics.output || 0) / 1e6) * c;
   db.prepare(
     'UPDATE ai_processing_logs SET status=?,input_tokens=?,output_tokens=?,audio_duration=?,estimated_cost=?,processing_duration=?,error_code=? WHERE id=?',
   ).run(
@@ -118,22 +127,26 @@ export async function transcribe(user: PublicUser, recordId: string) {
     )
     .run(now(), r.id, new Date(Date.now() - 15 * 60000).toISOString());
   if (!lock.changes) fail(409, 'BUSY', 'این فایل در حال پردازش است.');
-  const model = process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-transcribe';
+  const model = getSystemSettings().transcriptionModel;
   try {
-    const files = await chunks(r);
+    const files = await chunks(r, usesAudioChat(model));
     const results: string[] = [];
     for (let i = 0; i < files.length; i++) {
+      const inputHash = createHash('sha256')
+        .update(await readFile(files[i]))
+        .digest('hex');
       const cached = db
         .prepare(
-          'SELECT transcript FROM recording_transcript_chunks WHERE recording_id=? AND chunk_index=?',
+          'SELECT transcript FROM recording_transcript_chunks WHERE recording_id=? AND chunk_index=? AND input_hash=?',
         )
-        .get(r.id, i) as { transcript: string } | undefined;
+        .get(r.id, i, inputHash) as { transcript: string } | undefined;
       if (cached) {
         results.push(cached.transcript);
         continue;
       }
       dailyQuota(user);
       const started = Date.now();
+      db.prepare('UPDATE recordings SET lock_at=? WHERE id=?').run(now(), r.id);
       const logId = startLog(
         user,
         r.examination_id,
@@ -142,19 +155,18 @@ export async function transcribe(user: PublicUser, recordId: string) {
         model,
       );
       try {
-        const result = await api.audio.transcriptions.create({
-          model,
-          file: createReadStream(files[i]),
-          language: 'fa',
-          prompt:
-            'Persian clinical dental dictation. Preserve English medical terms, explicit corrections, negatives, quadrants and FDI numbers. SRP, root planing, RCT, endodontics, extraction, composite, amalgam, RPD, crown, bridge, implant, orthodontics.',
-        });
+        const result = await transcribeFile(api, model, files[i]);
         if (!result.text?.trim()) throw new Error('Empty transcript');
         db.prepare(
-          'INSERT OR REPLACE INTO recording_transcript_chunks VALUES (?,?,?,?)',
-        ).run(r.id, i, result.text, now());
+          'INSERT OR REPLACE INTO recording_transcript_chunks (recording_id,chunk_index,transcript,created_at,input_hash) VALUES (?,?,?,?,?)',
+        ).run(r.id, i, result.text, now(), inputHash);
         results.push(result.text);
-        finishLog(logId, started, { duration: r.duration / files.length });
+        finishLog(logId, started, {
+          duration: r.duration / files.length,
+          input: result.input,
+          output: result.output,
+          ...('cost' in result ? { cost: result.cost } : {}),
+        });
       } catch (e) {
         finishLog(logId, started, {}, errorCode(e));
         throw e;
@@ -235,7 +247,7 @@ export async function extract(
   db.prepare(
     "INSERT INTO ai_proposals (id,examination_id,base_version,input_hash,status,created_at) VALUES (?,?,?,?,'processing',?) ON CONFLICT(examination_id,input_hash,base_version) DO UPDATE SET status='processing',created_at=excluded.created_at",
   ).run(proposalId, examId, e.version, hash, now());
-  const model = process.env.OPENAI_EXTRACTION_MODEL || 'gpt-6.2-astra';
+  const model = getSystemSettings().extractionModel;
   const started = Date.now();
   const logId = startLog(user, examId, null, 'extraction', model);
   try {

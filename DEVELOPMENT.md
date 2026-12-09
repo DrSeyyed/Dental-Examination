@@ -13,11 +13,14 @@
 - [x] TypeScript and Svelte checks: zero errors or warnings
 - [x] ESLint
 - [x] Production adapter-node build
-- [x] 98 automated unit/integration tests, with mocked OpenAI and actual audio decoding
-- [x] Three browser tests: synthetic recording with pause/resume/upload, desktop and mobile workflow, mixed dentition, finalisation, logout and printing
+- [x] 116 automated unit/integration tests, with mocked OpenAI and actual audio decoding
+- [x] `gpt-audio` transcription through Chat Completions, text-only output, in-memory WAV conversion and rejected incomplete/refused responses
+- [x] Four browser tests: admin settings and private key entry/removal, synthetic recording with pause/resume/upload, desktop and mobile workflow, mixed dentition, finalisation, logout and printing
 - [x] One-page A4 sample, vector diagram positions and multi-page long-content printing
 - [x] Actual PDF rasterised with Poppler and visually inspected
 - [x] Backup integrity and foreign key verification
+- [x] No environment file required; models, encrypted API credentials, limits, prices, retention and session duration managed through the admin panel
+- [x] Production startup without an environment file, persistent sessions/settings after restart, and successful credential decryption after restoring a database/key backup pair
 
 Original form image was not supplied. Layout follows the detailed written specification pending visual comparison.
 

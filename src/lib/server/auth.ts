@@ -2,19 +2,15 @@ import { createHmac, randomBytes } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import type { Cookies } from '@sveltejs/kit';
 import { db, now, id, audit, setting } from './db';
-import { config, numberEnv } from './config';
+import { config } from './config';
+import { getSystemSettings } from './settings';
+import { sessionSecret } from '../../../scripts/settings-store.mjs';
 import { fail } from './security';
 import { z } from 'zod';
 import { building } from '$app/env';
-const secret = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
-if (
-  config.production &&
-  !building &&
-  (!process.env.SESSION_SECRET ||
-    secret.length < 32 ||
-    secret.startsWith('replace-'))
-)
-  throw new Error('A strong SESSION_SECRET is required in production');
+const secret = building
+  ? 'build-only-secret'
+  : sessionSecret(db, config.database);
 export const profileSchema = z
   .object({
     firstName: z.string().min(1).max(100),
@@ -80,7 +76,9 @@ export function requireAdmin(user: PublicUser | null) {
 }
 export function createSession(user: PublicUser, cookies: Cookies) {
   const token = randomBytes(32).toString('hex');
-  const expiry = new Date(Date.now() + numberEnv('SESSION_DAYS', 7) * 86400000);
+  const expiry = new Date(
+    Date.now() + getSystemSettings().sessionDays * 86400000,
+  );
   db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(
     sessionHash(token),
     user.id,

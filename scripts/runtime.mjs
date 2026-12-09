@@ -1,7 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import Database from 'better-sqlite3';
-if (existsSync('.env')) process.loadEnvFile('.env');
 export const databasePath = process.env.DATABASE_PATH || 'data/database.sqlite';
 mkdirSync(dirname(resolve(databasePath)), { recursive: true, mode: 0o700 });
 export const db = new Database(databasePath);

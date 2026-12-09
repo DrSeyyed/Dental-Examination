@@ -2,7 +2,8 @@ import { resolve, sep } from 'node:path';
 import { unlink, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { db } from './runtime.mjs';
-const days = Number(process.env.AUDIO_RETENTION_DAYS || 30);
+import { readSystemSettings } from './settings-store.mjs';
+const days = readSystemSettings(db).audioRetentionDays;
 if (!Number.isFinite(days) || days < 1)
   throw new Error('AUDIO_RETENTION_DAYS must be at least 1');
 const root = resolve(process.env.AUDIO_STORAGE_PATH || 'data/recordings');

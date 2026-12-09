@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import bcrypt from 'bcrypt';
-import { db, now, id, audit, setting, setSetting } from '#lib/server/db';
+import { db, now, id, audit } from '#lib/server/db';
 import {
   register,
   login,
@@ -34,7 +34,12 @@ import {
   readAudio,
 } from '#lib/server/audio';
 import { extract, transcribe } from '#lib/server/openai';
-import { config } from '#lib/server/config';
+import {
+  getSystemSettings,
+  publicSettings,
+  saveSystemSettings,
+} from '#lib/server/settings';
+import { updateSettingsSchema } from '#lib/schemas/system-settings';
 const handler: RequestHandler = async (event) => {
   try {
     const { request, url, cookies, locals, params } = event;
@@ -65,12 +70,14 @@ const handler: RequestHandler = async (event) => {
       return ok({ success: true });
     }
     const user = requireUser(locals.user);
-    if (key === 'config' && method === 'GET')
+    if (key === 'config' && method === 'GET') {
+      const settings = getSystemSettings();
       return ok({
-        realPatientAIEnabled: config.realAI,
-        maxRecordingDuration: config.maxDuration,
-        maxAudioUploadBytes: config.maxUpload,
+        realPatientAIEnabled: settings.realPatientAIEnabled,
+        maxRecordingDuration: settings.maxRecordingDurationSeconds,
+        maxAudioUploadBytes: settings.maxAudioUploadMB * 1024 * 1024,
       });
+    }
     rateLimit('requests:' + user.id, 240);
     if (key === 'profile') {
       if (method === 'GET') return ok({ user });
@@ -372,7 +379,7 @@ const handler: RequestHandler = async (event) => {
           rateLimit('upload:' + user.id, 10);
           if (
             Number(request.headers.get('content-length')) >
-            config.maxUpload + 1024 * 1024
+            (getSystemSettings().maxAudioUploadMB + 1) * 1024 * 1024
           )
             fail(413, 'AUDIO_SIZE', 'حجم فایل زیاد است.');
           const form = await request.formData();
@@ -523,36 +530,10 @@ const handler: RequestHandler = async (event) => {
         return ok({ success: true });
       }
       if (key === 'admin/settings') {
-        if (method === 'GET')
-          return ok({
-            registrationOpen: setting('registration_open') === 'true',
-            requiresActivation:
-              setting('registration_requires_activation') === 'true',
-            realPatientAIEnabled: config.realAI,
-            transcriptionModel:
-              process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-transcribe',
-            extractionModel:
-              process.env.OPENAI_EXTRACTION_MODEL || 'gpt-6.2-astra',
-          });
+        if (method === 'GET') return ok(publicSettings());
         if (method === 'PATCH') {
-          const p = await body(
-            request,
-            z
-              .object({
-                registrationOpen: z.boolean(),
-                requiresActivation: z.boolean(),
-              })
-              .strict(),
-          );
-          db.transaction(() => {
-            setSetting('registration_open', String(p.registrationOpen));
-            setSetting(
-              'registration_requires_activation',
-              String(p.requiresActivation),
-            );
-            audit(user.id, 'update_registration_settings', 'settings');
-          })();
-          return ok({ success: true });
+          const p = await body(request, updateSettingsSchema);
+          return ok(saveSystemSettings(user.id, p));
         }
       }
       if (key === 'admin/usage' && method === 'GET')

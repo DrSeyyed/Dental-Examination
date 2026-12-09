@@ -8,11 +8,10 @@ Requires **Node.js 24 LTS**, npm and a supported desktop operating system. FFmpe
 
 ```sh
 npm ci
-cp .env.example .env
 npm run dev
 ```
 
-On Windows use `Copy-Item .env.example .env`. Open the URL printed by Vite, normally http://127.0.0.1:5173. If Node is not on PATH, this checkout includes an ignored portable runtime:
+No environment file is required. Open the URL printed by Vite, normally http://127.0.0.1:5173. If Node is not on PATH, this checkout includes an ignored portable runtime:
 
 ```powershell
 $runtime = Get-ChildItem .tools -Directory -Filter 'node-*-win-x64' | Select-Object -First 1
@@ -30,7 +29,7 @@ npm run build
 npm start
 ```
 
-Set a strong `SESSION_SECRET` before production startup. A development-only ephemeral secret is generated when none is supplied; restarting then invalidates sessions. Production refuses missing, short or example secrets.
+On first startup the application creates a private `application.key` file beside the SQLite database. This persistent key protects stored credentials and supplies a stable session secret across restarts. Keep it with the persistent data volume; no manually supplied session secret is required.
 
 ## Administrator setup
 
@@ -38,7 +37,7 @@ Set a strong `SESSION_SECRET` before production startup. A development-only ephe
 npm run admin
 ```
 
-The local terminal prompts for email, English names and a hidden password. It creates an administrator and an audit event without altering existing accounts. Passwords must contain at least 12 characters and fit within bcrypt's 72-byte UTF-8 limit. Administrators can activate/deactivate students, manage registration, inspect aggregate AI usage and inspect processing error codes. Deactivation immediately invalidates sessions.
+The local terminal prompts for email, English names and a hidden password. It creates an administrator and an audit event without altering existing accounts. Passwords must contain at least 12 characters and fit within bcrypt's 72-byte UTF-8 limit. Sign in as this administrator and open **Administration → System settings** to enter the OpenAI API key, select models and manage limits, pricing and retention. Administrators can also activate/deactivate students, manage registration, inspect aggregate AI usage and inspect processing error codes. Deactivation immediately invalidates sessions.
 
 Administrator status alone does not grant access to patient records. A student must explicitly choose an administrator in **Profile and access**, supply a reason and grant a 1-30 day read permission. The grant covers that student's records, can be revoked immediately, and each administrator read is audited. Administrators cannot edit another student's clinical records or grant themselves access.
 
@@ -65,28 +64,34 @@ The original reference image was not supplied. This implementation follows the w
 
 ## OpenAI configuration and privacy
 
-Set only server-side environment variables:
+Open **Administration ? System settings** while signed in as an administrator. Configure:
 
-| Variable                             | Purpose                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `OPENAI_API_KEY`                     | Server API key; never sent to the browser                                                                |
-| `OPENAI_TRANSCRIPTION_MODEL`         | Defaults to `gpt-transcribe`                                                                             |
-| `OPENAI_EXTRACTION_MODEL`            | Defaults to `gpt-6.2-astra`; choose a model available to the deployment that supports Structured Outputs |
-| `AI_REQUESTS_PER_DAY`                | Per-user daily request limit, default 40                                                                 |
-| `TRANSCRIPTION_COST_PER_MINUTE`      | Optional USD price; blank means unknown                                                                  |
-| `EXTRACTION_INPUT_COST_PER_MILLION`  | Optional USD input token price                                                                           |
-| `EXTRACTION_OUTPUT_COST_PER_MILLION` | Optional USD output token price                                                                          |
-| `MAX_AUDIO_UPLOAD_MB`                | Application upload limit in MiB, default 100, hard ceiling 250                                           |
-| `MAX_RECORDING_DURATION_SECONDS`     | Default 600; enforced by decoding/probing on the server                                                  |
-| `AUDIO_RETENTION_DAYS`               | Audio retention script threshold, default 30                                                             |
-| `REAL_PATIENT_AI_ENABLED`            | Defaults to false; requires institutional authorisation before enabling                                  |
+- OpenAI API key: enter a new key, leave the field blank to retain the current key, or explicitly select removal. The key is write-only and is never returned by the settings API.
+- Transcription model (default `gpt-audio`) and structured extraction model (default `gpt-6.2-astra`).
+- Per-user daily AI request limit (default 40), audio upload size (default 100 MiB, maximum 250 MiB), recording duration (default 600 seconds), audio retention (default 30 days) and new-session duration (default 7 days).
+- Registration availability and required account activation.
+- Estimated USD prices for audio input, text input/output, extraction input/output, and optional per-minute file-transcription estimates. Blank means unknown; zero is an explicit zero rate.
+- Institutional approval to enable real-patient AI. It is disabled by default.
+
+Settings are stored in SQLite and take effect for new requests without a restart. Existing sessions retain their current expiry; changed retention is applied by the next scheduled retention run. Models, API credentials and application limits are no longer read from environment variables.
+
+For an existing installation, import its previous settings **before removing its old environment file**:
+
+```sh
+node scripts/import-settings.mjs /path/to/old-environment-file
+```
+
+Run this with the correct deployment database path and stop the application before migrating session secrets. The command encrypts API credentials, preserves a valid previous session secret, and never prints their values. For Docker, temporarily make the old file available to this command in the running container during the upgrade. Verify the settings in the admin panel, then remove the old file. New installations skip this step.
 
 Official documentation was retrieved on **9 December 2026**:
 
 - [Speech to text](https://developers.openai.com/api/docs/guides/speech-to-text): `gpt-transcribe`, audio transcription endpoint, supported formats and 25 MB provider upload limit.
+- [GPT-Audio](https://developers.openai.com/api/docs/models/gpt-audio) and [audio in Chat Completions](https://developers.openai.com/api/docs/guides/audio-chat-completions): the requested `gpt-audio` model accepts audio through Chat Completions. This application requests a faithful transcript as text, then runs the separate structured clinical extraction stage.
 - [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs): Responses API `responses.parse`, `zodTextFormat`, refusal/incomplete handling and server validation.
 
-Audio is signature-checked, decoded, converted to mono Opus and duration-validated. Provider requests stay below 24,000,000 bytes; large normalised recordings are segmented. Successful segment transcripts are persisted for independent retries. Server locks and transcript/proposal reuse prevent ordinary duplicate requests. An interrupted network response can leave provider billing uncertain; requests are not automatically retried by the SDK.
+Audio is signature-checked, decoded, converted to mono Opus and duration-validated. For `gpt-audio`, recordings longer than five minutes are segmented and each segment is decoded to mono WAV in server memory for Chat Completions. Only text output is requested, and response storage is disabled. A truncated, refused or empty response is rejected. Available input/output token usage is logged; the cost remains unknown until all three audio/text token prices are configured. The per-minute estimate is not applied to `gpt-audio`.
+
+File-transcription models such as `gpt-transcribe` remain selectable through the same admin-panel model field and use the transcription endpoint. Their provider uploads stay below 24,000,000 bytes. Successful segment transcripts are persisted with an audio content hash for independent retries, preventing an obsolete segment from being reused when segmentation changes. Completed transcripts are reused after a model change. Server locks and transcript/proposal reuse prevent ordinary duplicate requests. An interrupted network response can leave provider billing uncertain; requests are not automatically retried by the SDK.
 
 Extraction sends a restricted clinical change schema, not identity or student objects. Known identifiers are removed from text as an additional safeguard. This is **best-effort redaction**, not a guarantee of de-identification. Students must check dictation before submission. Removing identifiers after cloud transcription does not protect identifiers present in the original audio.
 
@@ -96,7 +101,7 @@ Only fictional data processing is enabled by default. Before enabling real or de
 
 SQLite uses migrations, foreign keys, WAL, indexes and transactions. Sessions store HMAC-hashed random tokens and use HTTP-only, SameSite cookies, plus Secure in production. Mutating API requests require a matching Origin. Passwords use bcrypt. All protected operations check authentication and ownership or explicit read grants. Saves use version checks to prevent lost updates. Parameterised SQL, Zod validation, Svelte escaping, CSP and security headers protect the application boundaries.
 
-Private recordings are never served as static files. Playback requires authorised access. Processing logs contain model, usage, duration and error codes rather than transcripts or patient data. Revisions and proposals contain sensitive clinical data and must be protected alongside the database. On Unix, application-created database/audio files use restrictive modes. Restrict host access and encrypt storage and backups using the institution's infrastructure; the application does not supply at-rest encryption or key management.
+Private recordings are never served as static files. Playback requires authorised access. Processing logs contain model, usage, duration and error codes rather than transcripts or patient data. Revisions and proposals contain sensitive clinical data and must be protected alongside the database. On Unix, application-created database/audio files use restrictive modes. OpenAI credentials are encrypted with AES-256-GCM using the private `application.key` file; this protects a database-only disclosure, not an attacker who can read the entire data volume. Use institutional encryption and access controls for the full database, audio and backups.
 
 The application is designed for **one Node instance with persistent local SQLite storage**. Do not deploy multiple replicas against network-mounted SQLite. Processing runs in the server process with persistent locks; after a crash, jobs can be retried after the 15-minute stale-lock window.
 
@@ -110,14 +115,18 @@ This deletes expired private audio, its stored transcripts and segment transcrip
 
 ## Docker Compose
 
+Compose builds directly from the `main` branch of [DrSeyyed/Dental-Examination](https://github.com/DrSeyyed/Dental-Examination). Push application changes to GitHub before rebuilding. No environment file or API key is required to start the container.
+
 ```sh
-cp .env.example .env
-# Set ORIGIN=https://your-domain, a random SESSION_SECRET, and any AI settings.
 docker compose up --build -d
 docker compose exec dental node scripts/create-admin.mjs
 ```
 
-The non-root container persists both SQLite and private audio under the `dental_data` volume. Rebuilds do not delete it. **Do not use `docker compose down -v` unless intentionally deleting all records.** The host port binds to loopback for a same-host reverse proxy. Set `ORIGIN` to the public HTTPS origin. For a proxy such as Nginx Proxy Manager in a separate container, attach both services to an appropriate shared private Docker network and proxy to `dental:3000`; adapt the example networking to that environment. Set proxy body limits and timeouts above the configured upload size and processing duration. `BODY_SIZE_LIMIT=106M` covers the default 100 MiB upload; increase both deliberately for a larger application limit. Trust forwarded client addresses only from the configured proxy.
+The non-root container persists SQLite, private audio, settings and `application.key` under the `dental_data` volume. Rebuilds do not delete them. **Do not use `docker compose down -v` unless intentionally deleting all records and credentials.** After first login, enter the OpenAI key through the admin panel.
+
+The host port binds to loopback for a same-host HTTPS reverse proxy. The proxy must set `X-Forwarded-Proto` and `X-Forwarded-Host` to the public scheme and host; Compose configures the adapter to use those trusted headers to determine the application origin. For Nginx Proxy Manager in a separate container, attach both services to an appropriate shared private Docker network and proxy to `dental:3000`. Restrict direct access to the application port so clients cannot supply trusted proxy headers themselves. For a standalone deployment without those headers, an explicit `ORIGIN` can still be set directly in Compose. Ports, storage paths, trusted proxy headers and request-body ceiling are deployment settings defined directly in Compose, rather than application settings changed after startup.
+
+The container's `BODY_SIZE_LIMIT=256M` covers the admin panel's maximum 250 MiB upload limit. Set reverse-proxy body limits and processing timeouts accordingly. Use HTTPS in production because session cookies are Secure.
 
 Docker was not installed on the development host, so the image and Compose runtime were not executed here. Native adapter-node production startup and HTTP behaviour are verified separately.
 
@@ -130,9 +139,9 @@ npm run backup -- backups/database.sqlite
 docker compose exec dental node scripts/backup.mjs /app/data/backups/database.sqlite
 ```
 
-Backups default to restricted filesystem modes. Transfer them to institutional encrypted, access-controlled backup storage. The database backup does not include audio. For a matched database/audio backup, stop new writes and processing during the backup window, create the online database backup and copy the private recording directory under the same restricted controls. Record the snapshot time.
+Backups default to restricted filesystem modes. The backup script also writes a companion `<backup>.key` file containing the application key when it exists. Protect and encrypt both files in institutional backup storage. Losing the application key makes the saved API credential unreadable and invalidates existing sessions. The database backup does not include audio. For a matched database/audio backup, stop new writes and processing during the backup window, create the online database backup and copy the private recording directory under the same restricted controls. Record the snapshot time.
 
-To restore: stop the application; preserve the current database and recording directory; restore a verified backup to `DATABASE_PATH` and its matching audio directory; remove only stale WAL/SHM sidecars for that replaced database; restore ownership/permissions; restart and verify login, record counts, examination content and audio. Never replace a database while it is open. Test restoration into a separate environment before relying on a backup.
+To restore: stop the application; preserve the current database, application key and recording directory; restore a verified backup to `DATABASE_PATH`, place its companion key at `application.key` beside that database, and restore matching audio; remove only stale WAL/SHM sidecars for that replaced database; restore ownership/permissions; restart and verify login, record counts, examination content and audio. Never replace a database while it is open. Test restoration into a separate environment before relying on a backup.
 
 ## Verification
 

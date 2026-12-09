@@ -1,21 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '#lib/client';
+  import SystemSettings from '#lib/components/admin/SystemSettings.svelte';
   let users: any[] = [],
     usage: any[] = [],
     errors: any[] = [],
     audit: any[] = [],
-    settings: any = null,
-    error = '',
-    notice = '';
+    error = '';
   async function refresh() {
-    const [u, s, a] = await Promise.all([
-      api('admin/users'),
-      api('admin/settings'),
-      api('admin/usage'),
-    ]);
+    const [u, a] = await Promise.all([api('admin/users'), api('admin/usage')]);
     users = u.users;
-    settings = s;
     usage = a.usage;
     errors = a.errors;
     audit = a.audit;
@@ -29,17 +23,6 @@
         isActive: !user.is_active,
       });
       await refresh();
-    } catch (e: any) {
-      error = e.message;
-    }
-  }
-  async function save() {
-    try {
-      await api('admin/settings', 'PATCH', {
-        registrationOpen: settings.registrationOpen,
-        requiresActivation: settings.requiresActivation,
-      });
-      notice = 'تنظیمات ذخیره شد.';
     } catch (e: any) {
       error = e.message;
     }
@@ -58,34 +41,8 @@
 </div>
 {#if error}<div class="alert alert-error" role="alert">
     {error}
-  </div>{/if}{#if notice}<div class="notice">
-    {notice}
-  </div>{/if}{#if settings}<section class="panel">
-    <h2>تنظیمات ثبت‌نام</h2>
-    <label class="review-confirm">
-      <input
-        class="checkbox"
-        type="checkbox"
-        bind:checked={settings.registrationOpen}
-      />ثبت‌نام باز باشد
-    </label><label class="review-confirm">
-      <input
-        class="checkbox"
-        type="checkbox"
-        bind:checked={settings.requiresActivation}
-      />حساب‌های جدید به فعال‌سازی مدیر نیاز داشته باشند
-    </label><button class="btn btn-primary" onclick={save}>ذخیره</button>
-    <p class="muted">
-      مدل‌ها، قیمت‌گذاری، سقف مصرف، نگهداری صوت و مجوز داده واقعی از متغیرهای
-      محیطی سرور تنظیم می‌شوند.
-    </p>
-    <div dir="ltr" class="config-summary">
-      Transcription: {settings.transcriptionModel}<br />Extraction: {settings.extractionModel}<br
-      />Real patient AI: {settings.realPatientAIEnabled
-        ? 'enabled'
-        : 'disabled'}
-    </div>
-  </section>{/if}
+  </div>{/if}
+<SystemSettings />
 <section class="panel">
   <h2>حساب‌های دانشجویی</h2>
   <div class="table-wrap">

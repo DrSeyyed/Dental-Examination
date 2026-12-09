@@ -13,6 +13,7 @@ import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { config } from './config';
+import { getSystemSettings } from './settings';
 import { db, id, now, audit } from './db';
 import { fail } from './security';
 import { getExam } from './examinations';
@@ -87,17 +88,18 @@ export async function uploadAudio(
   consent: string,
 ) {
   const e = getExam(user, examId, true);
+  const settings = getSystemSettings();
   if (e.status === 'finalised')
     fail(409, 'FINALISED', 'ابتدا بازنگری پرونده را آغاز کنید.');
   if (!['fictional', 'deidentified', 'authorised'].includes(consent))
     fail(400, 'CONSENT_REQUIRED', 'نوع داده و مجوز پردازش را تأیید کنید.');
-  if (consent !== 'fictional' && !config.realAI)
+  if (consent !== 'fictional' && !settings.realPatientAIEnabled)
     fail(
       403,
       'REAL_PATIENT_AI_DISABLED',
       'پردازش داده واقعی هنوز توسط مؤسسه فعال نشده است.',
     );
-  if (!file.size || file.size > config.maxUpload)
+  if (!file.size || file.size > settings.maxAudioUploadMB * 1024 * 1024)
     fail(413, 'AUDIO_SIZE', 'حجم فایل صوتی معتبر نیست.');
   const bytes = Buffer.from(await file.arrayBuffer());
   const format = signature(bytes);
@@ -150,7 +152,7 @@ export async function uploadAudio(
         '-b:a',
         '32k',
         '-t',
-        String(config.maxDuration + 1),
+        String(settings.maxRecordingDurationSeconds + 1),
         safeAudioPath(target),
       ],
       { timeout: 180000, maxBuffer: 65536, windowsHide: true },
@@ -172,7 +174,7 @@ export async function uploadAudio(
     if (
       !Number.isFinite(duration) ||
       duration <= 0 ||
-      duration > config.maxDuration
+      duration > settings.maxRecordingDurationSeconds
     )
       fail(
         400,
@@ -204,8 +206,9 @@ export async function uploadAudio(
     await unlink(temp).catch(() => {});
   }
 }
-export async function chunks(r: Recording) {
-  if (r.file_size < 24_000_000) return [safeAudioPath(r.file_path)];
+export async function chunks(r: Recording, limitDuration = false) {
+  if (r.file_size < 24_000_000 && (!limitDuration || r.duration <= 300))
+    return [safeAudioPath(r.file_path)];
   const prefix = r.id + '-chunk-';
   const marker = safeAudioPath(prefix + 'complete');
   const old = (await readdir(config.audio))
@@ -248,6 +251,52 @@ export async function chunks(r: Recording) {
   for (const file of files) await chmod(file, 0o600);
   await writeFile(marker, 'complete', { mode: 0o600 });
   return files;
+}
+export async function chatAudioInput(file: string) {
+  const { stdout } = await run(
+    ffmpeg,
+    [
+      '-nostdin',
+      '-v',
+      'error',
+      '-protocol_whitelist',
+      'file,pipe',
+      '-i',
+      file,
+      '-vn',
+      '-ac',
+      '1',
+      '-ar',
+      '16000',
+      '-c:a',
+      'pcm_s16le',
+      '-f',
+      'wav',
+      'pipe:1',
+    ],
+    {
+      encoding: 'buffer',
+      timeout: 180000,
+      maxBuffer: 12_000_000,
+      windowsHide: true,
+    },
+  );
+  if (
+    stdout.toString('ascii', 0, 4) !== 'RIFF' ||
+    stdout.toString('ascii', 8, 12) !== 'WAVE'
+  )
+    throw new Error('Invalid WAV conversion');
+  // FFmpeg cannot seek stdout. Finalise the WAV sizes once the complete buffer is available.
+  stdout.writeUInt32LE(stdout.length - 8, 4);
+  for (let offset = 12; offset + 8 <= stdout.length;) {
+    const size = stdout.readUInt32LE(offset + 4);
+    if (stdout.toString('ascii', offset, offset + 4) === 'data') {
+      stdout.writeUInt32LE(stdout.length - offset - 8, offset + 4);
+      return stdout;
+    }
+    offset += 8 + size + (size % 2);
+  }
+  throw new Error('Missing WAV data');
 }
 async function removeFile(path: string) {
   try {

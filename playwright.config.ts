@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+process.env.DENTAL_E2E_DATABASE ||= `data/e2e-${Date.now()}.sqlite`;
 export default defineConfig({
   testDir: 'tests/browser',
   fullyParallel: false,
@@ -21,7 +22,7 @@ export default defineConfig({
     timeout: 60000,
     env: {
       NODE_ENV: 'development',
-      DATABASE_PATH: 'data/e2e.sqlite',
+      DATABASE_PATH: process.env.DENTAL_E2E_DATABASE,
       AUDIO_STORAGE_PATH: 'data/e2e-recordings',
     },
   },
