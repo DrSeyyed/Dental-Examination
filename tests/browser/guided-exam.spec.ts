@@ -67,14 +67,14 @@ test('records first, extracts with one button, retries without another upload, c
         kind: 'patient',
         path: 'firstName',
         action: 'replace',
-        value: 'ساختگی',
+        value: 'Ali',
         ...shared,
       },
       {
         kind: 'patient',
         path: 'lastName',
         action: 'replace',
-        value: 'آزمون صوتی',
+        value: 'Rezaei',
         ...shared,
       },
       {
@@ -139,43 +139,54 @@ test('records first, extracts with one button, retries without another upload, c
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/examinations/new');
-  await expect(page.getByRole('button', { name: 'شروع ضبط' })).toBeVisible();
-  await expect(page.getByLabel('نام', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('شماره پرونده', { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Start recording' }),
+  ).toBeVisible();
+  await expect(page.getByLabel('First name', { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByLabel('Patient file number', { exact: true }),
+  ).toHaveCount(0);
   await page.screenshot({
     path: 'artifacts/voice-first-mobile.png',
     fullPage: true,
   });
   await page.bringToFront();
-  await page.getByRole('button', { name: 'شروع ضبط' }).click();
-  await expect(page.locator('.recording-status')).toContainText('در حال ضبط');
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await expect(page.locator('.recording-status')).toContainText('Recording');
   await expect(page.locator('.record-timer')).toHaveText('00:01');
-  await page.getByRole('button', { name: 'توقف ضبط', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Stop recording', exact: true })
+    .click();
   await expect(page.locator('.audio-player')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'استخراج اطلاعات', exact: true }),
+    page.getByRole('button', { name: 'Extract information', exact: true }),
   ).toHaveCount(1);
   await page
-    .getByRole('button', { name: 'استخراج اطلاعات', exact: true })
+    .getByRole('button', { name: 'Extract information', exact: true })
     .click();
   await expect(page.getByRole('alert')).toContainText('خطای ساختگی');
   await page
-    .getByRole('button', { name: 'استخراج اطلاعات', exact: true })
+    .getByRole('button', { name: 'Extract information', exact: true })
     .click();
   await expect(page).toHaveURL(/\/examinations\/[a-f0-9-]+$/);
   expect(uploads).toBe(1);
   expect(starts).toBe(1);
   expect(transcriptions).toBe(2);
   expect(extractions).toBe(1);
-  await expect(page.getByLabel('نام', { exact: true })).toHaveValue('ساختگی');
-  await expect(page.getByLabel('شماره پرونده', { exact: true })).toHaveValue(
-    /^D-/,
+  await expect(page.getByLabel('First name', { exact: true })).toHaveValue(
+    'Ali',
   );
   await expect(
-    page.getByRole('button', { name: 'تأیید نهایی و چاپ', exact: true }),
+    page.getByLabel('Patient file number', { exact: true }),
+  ).toHaveValue(/^D-/);
+  await expect(
+    page.getByRole('button', { name: 'Finalise and print', exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole('button', { name: 'تأیید اطلاعات بیمار و ادامه', exact: true })
+    .getByRole('button', {
+      name: 'Confirm Patient Details and continue',
+      exact: true,
+    })
     .click();
   await expect(page.getByLabel('Chief Complaint (CC)')).toHaveValue(
     'Fictional pain in the upper left second molar.',
@@ -188,7 +199,10 @@ test('records first, extracts with one button, retries without another upload, c
   );
   await expect(page.locator('.assumption-note')).toHaveCount(0);
   await page
-    .getByRole('button', { name: 'تأیید شرح بالینی و ادامه', exact: true })
+    .getByRole('button', {
+      name: 'Confirm Clinical Findings and continue',
+      exact: true,
+    })
     .click();
   await expect(page.locator('#med-allergies')).toHaveValue('positive');
   await expect(page.locator('#med-diabetesMellitus')).toHaveValue('negative');
@@ -202,11 +216,17 @@ test('records first, extracts with one button, retries without another upload, c
     fullPage: true,
   });
   await page
-    .getByRole('button', { name: 'تأیید سابقه پزشکی و ادامه', exact: true })
+    .getByRole('button', {
+      name: 'Confirm Medical History and continue',
+      exact: true,
+    })
     .click();
   await page.reload();
   await expect(
-    page.getByRole('button', { name: 'تأیید طرح درمان و ادامه', exact: true }),
+    page.getByRole('button', {
+      name: 'Confirm Treatment Plan and continue',
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(page.locator('.treatment-review[open]')).toHaveCount(1);
   await expect(
@@ -214,18 +234,21 @@ test('records first, extracts with one button, retries without another upload, c
       .locator('.treatment-review')
       .filter({ hasText: 'Surgical Treatment' })
       .locator('summary'),
-  ).toContainText('نیاز ندارد');
+  ).toContainText('Not indicated');
   await expect(
     page.getByRole('button', { name: 'FDI 27', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await page
-    .getByRole('button', { name: 'تأیید طرح درمان و ادامه', exact: true })
+    .getByRole('button', {
+      name: 'Confirm Treatment Plan and continue',
+      exact: true,
+    })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'آماده تأیید نهایی' }),
+    page.getByRole('heading', { name: 'Ready for Final Approval' }),
   ).toBeVisible();
   await page
-    .getByRole('button', { name: 'تأیید نهایی و چاپ', exact: true })
+    .getByRole('button', { name: 'Finalise and print', exact: true })
     .click();
   await expect(page).toHaveURL(/\/print\?print=1$/);
   await expect(page.locator('.draft-watermark')).toHaveCount(0);

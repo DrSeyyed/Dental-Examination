@@ -23,14 +23,14 @@
 {:else}
   <div class="page-heading">
     <div>
-      <span class="eyebrow">معاینه جدید · مرحله ۱ از ۶</span>
-      <h1>با صدای خود شروع کنید</h1>
+      <span class="eyebrow">New examination · Step 1 of 6</span>
+      <h1>Start with a Voice Recording</h1>
       <p class="muted">
-        نام و مشخصات بیمار و یافته‌های معاینه را بگویید. پس از استخراج، هر بخش
-        را به ترتیب بررسی و تأیید می‌کنید.
+        Dictate the patient details and examination findings in Persian or
+        English. Review and confirm each section after extraction.
       </p>
     </div>
-    <a href="/dashboard" class="btn btn-ghost">بازگشت</a>
+    <a href="/dashboard" class="btn btn-ghost">Back</a>
   </div>
   <div class="voice-start">
     <AudioPanel
@@ -43,7 +43,7 @@
       disabled={!mounted}
       onclick={() => (manual = true)}
     >
-      ورود دستی اطلاعات
+      Enter details manually
     </button>
   </div>
 {/if}

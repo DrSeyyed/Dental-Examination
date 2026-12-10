@@ -43,22 +43,19 @@
 
 <div class="page-heading">
   <div>
-    <span class="eyebrow">پرونده جدید</span>
-    <h1>ایجاد معاینه</h1>
+    <span class="eyebrow">New Record</span>
+    <h1>Create Examination</h1>
     <p class="muted">
-      ابتدا شماره پرونده را وارد کنید؛ پس از ذخیره، ضبط صوت در دسترس است.
+      Enter the patient file number. Audio recording is available after saving.
     </p>
   </div>
-  <a href="/dashboard" class="btn btn-ghost">بازگشت</a>
+  <a href="/dashboard" class="btn btn-ghost">Back</a>
 </div>
 <div class="notice">
-  <b>معاینه مجدد برای بیمار قبلی</b>
-  <p>
-    شماره پرونده یا کد ملی را وارد و جستجو کنید تا اطلاعات بیمار دوباره استفاده
-    شود.
-  </p>
+  <b>New examination for an existing patient</b>
+  <p>Enter a file number or National ID to find and reuse patient details.</p>
   <button class="btn btn-sm btn-outline" onclick={find}>
-    جستجوی بیمار در حساب من
+    Search my patients
   </button>{#each matches as p (p.id)}<div class="reuse-result">
       {p.patientInformation.firstName}
       {p.patientInformation.lastName} · {p.fileNumber}<button
@@ -70,9 +67,9 @@
           matches = [];
         }}
       >
-        استفاده از اطلاعات بیمار
+        Use patient details
       </button>
-    </div>{/each}{#if patientId}<p>اطلاعات بیمار قبلی انتخاب شده است.</p>{/if}
+    </div>{/each}{#if patientId}<p>Existing patient details selected.</p>{/if}
 </div>
 <ClinicalEditor bind:data={exam} />{#if error}<div
     class="alert alert-error"
@@ -81,11 +78,11 @@
     {error}
   </div>{/if}
 <div class="sticky-actions">
-  <span class="muted">دانشجو: {exam.studentInformation.fullName}</span><button
+  <span class="muted">Student: {exam.studentInformation.fullName}</span><button
     class="btn btn-primary"
     onclick={save}
     disabled={busy}
   >
-    {busy ? 'در حال ایجاد…' : 'ذخیره و ادامه معاینه'}
+    {busy ? 'Creating…' : 'Save and continue examination'}
   </button>
 </div>

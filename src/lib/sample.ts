@@ -11,8 +11,8 @@ export function sampleExamination() {
   };
   e.patientInformation = {
     ...e.patientInformation,
-    firstName: 'بیمار',
-    lastName: 'نمونه ساختگی',
+    firstName: 'Fictional',
+    lastName: 'Patient',
     fatherName: null,
     dateOfBirth: '1972-05-14',
     gender: 'Female',

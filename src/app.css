@@ -270,6 +270,17 @@ blockquote {
   display: flex;
   min-height: 100vh;
 }
+.english-form {
+  font-family: Arial, sans-serif;
+  text-align: left;
+}
+.english-form .examination-layout,
+.english-form .guided-actions {
+  direction: ltr;
+}
+.english-translations {
+  margin-top: 18px;
+}
 .sidebar {
   position: fixed;
   right: 0;

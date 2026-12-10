@@ -113,30 +113,34 @@ test('student can register, manually complete a record, select teeth, finalise, 
   await expect(page).toHaveURL(/dashboard/);
   await page.locator('a[href="/examinations/new"]').first().click();
   await page
-    .getByRole('button', { name: 'ورود دستی اطلاعات', exact: true })
+    .getByRole('button', { name: 'Enter details manually', exact: true })
     .click();
   await page
-    .getByLabel('شماره پرونده', { exact: true })
+    .getByLabel('Patient file number', { exact: true })
     .fill('BROWSER-' + suffix);
-  await page.getByLabel('نام', { exact: true }).fill('بیمار');
-  await page.getByLabel('نام خانوادگی', { exact: true }).fill('ساختگی');
-  await page.getByRole('button', { name: 'ذخیره و ادامه معاینه' }).click();
+  await page.getByLabel('First name', { exact: true }).fill('Fictional');
+  await page.getByLabel('Last name', { exact: true }).fill('Patient');
+  await page
+    .getByRole('button', { name: 'Save and continue examination' })
+    .click();
   await expect(page).toHaveURL(/examinations\/[a-f0-9-]+$/);
-  await page.getByRole('button', { name: 'شروع ضبط' }).click();
-  await expect(page.locator('.recording-status')).toContainText('در حال ضبط');
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await expect(page.locator('.recording-status')).toContainText('Recording');
   await expect(page.locator('.record-timer')).toHaveText('00:01');
-  await page.getByRole('button', { name: 'مکث', exact: true }).click();
-  await expect(page.locator('.recording-status')).toContainText('مکث');
-  await page.getByRole('button', { name: 'ادامه ضبط', exact: true }).click();
-  await page.getByRole('button', { name: 'توقف', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.locator('.recording-status')).toContainText('Pause');
+  await page
+    .getByRole('button', { name: 'Resume recording', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.locator('.audio-player')).toBeVisible();
-  await page.getByRole('button', { name: 'بارگذاری خصوصی' }).click();
+  await page.getByRole('button', { name: 'Upload privately' }).click();
   await expect(page.locator('.recording-item')).toHaveCount(1);
-  await page.getByRole('tab', { name: 'شرح بالینی' }).click();
+  await page.getByRole('tab', { name: 'Clinical Findings' }).click();
   await page
     .getByLabel('Chief Complaint (CC)')
     .fill('Fictional pain in upper left second molar.');
-  await page.getByRole('tab', { name: 'طرح درمان' }).click();
+  await page.getByRole('tab', { name: 'Treatment Plan' }).click();
   const endo = page.locator('.treatment-editor').filter({
     has: page.getByRole('heading', {
       name: 'Endodontic Treatment',
@@ -168,19 +172,19 @@ test('student can register, manually complete a record, select teeth, finalise, 
     fullPage: true,
   });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole('button', { name: 'ذخیره پیش‌نویس' }).click();
-  await expect(page.getByRole('status')).toContainText('ذخیره');
-  await page.getByRole('tab', { name: 'بررسی', exact: true }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('status')).toContainText('saved');
+  await page.getByRole('tab', { name: 'Review', exact: true }).click();
   await page
     .getByLabel(
-      'همه اطلاعات بالینی، شماره دندان‌ها و هشدارها را بررسی و تأیید می‌کنم.',
+      'I have reviewed and verified all clinical information, tooth numbers and warnings.',
     )
     .check();
-  await page.getByRole('button', { name: 'تأیید و نهایی‌سازی' }).click();
+  await page.getByRole('button', { name: 'Confirm and finalise' }).click();
   await expect(
-    page.getByRole('heading', { name: 'این معاینه نهایی شده است.' }),
+    page.getByRole('heading', { name: 'This examination is finalised.' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'پیش‌نمایش / چاپ' }).click();
+  await page.getByRole('link', { name: 'Preview / print' }).click();
   await expect(
     page.getByRole('heading', { name: 'Comprehensive Examination Form' }),
   ).toBeVisible();
@@ -188,8 +192,8 @@ test('student can register, manually complete a record, select teeth, finalise, 
     path: 'artifacts/completed-preview.png',
     fullPage: true,
   });
-  await page.getByRole('link', { name: 'داشبورد و پرونده‌ها' }).click();
+  await page.getByRole('link', { name: 'Dashboard and Records' }).click();
   await page.screenshot({ path: 'artifacts/dashboard.png', fullPage: true });
-  await page.getByRole('button', { name: 'خروج از حساب' }).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/login/);
 });

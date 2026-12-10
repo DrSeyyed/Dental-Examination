@@ -32,12 +32,12 @@ export class BrowserRecorder {
   private visibility = () => {
     if (document.visibilityState !== 'visible')
       this.interrupt(
-        'ضبط با خروج از این صفحه یا خاموش شدن صفحه مکث شد. بخش قبلی حفظ شده است؛ پس از بازگشت «ادامه ضبط» را بزنید.',
+        'Recording paused because the page was hidden or the screen turned off. Your audio is preserved. Return and select Resume recording.',
       );
   };
   private pageHide = () =>
     this.interrupt(
-      'مرورگر ضبط را به پس‌زمینه برد. بخش قبلی حفظ شده است؛ برای ادامه به این صفحه برگردید.',
+      'The browser moved recording to the background. Your audio is preserved. Return to this page to continue.',
     );
 
   private callbacks: Callbacks;
@@ -69,7 +69,7 @@ export class BrowserRecorder {
     try {
       if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder)
         throw new Error(
-          'ضبط در این مرورگر در دسترس نیست. از HTTPS یا بارگذاری فایل استفاده کنید.',
+          'Recording is unavailable in this browser. Use HTTPS or upload an audio file.',
         );
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (this.disposed) {
@@ -80,7 +80,9 @@ export class BrowserRecorder {
       if (document.visibilityState !== 'visible') {
         this.cleanup();
         this.setState('idle');
-        this.callbacks.warning('برای شروع ضبط، این صفحه باید باز و روشن باشد.');
+        this.callbacks.warning(
+          'Keep this page visible and the screen awake to start recording.',
+        );
         return;
       }
       const mime = [
@@ -97,13 +99,13 @@ export class BrowserRecorder {
       for (const track of stream.getAudioTracks()) {
         track.addEventListener('mute', () =>
           this.interrupt(
-            'دریافت صدا از میکروفن قطع شد و ضبط مکث شد. پس از بازگشت صدا «ادامه ضبط» را بزنید.',
+            'Microphone audio was interrupted and recording paused. Select Resume recording when audio returns.',
           ),
         );
         track.addEventListener('ended', () => {
           if (this.disposed || this.requestedStop) return;
           this.callbacks.warning(
-            'ارتباط میکروفن قطع و ضبط متوقف شد. بخش ضبط‌شده حفظ شده است؛ پیش از استخراج آن را پخش کنید.',
+            'The microphone disconnected and recording stopped. Your audio is preserved. Play it before extracting.',
           );
           this.stop();
         });
@@ -116,7 +118,7 @@ export class BrowserRecorder {
       };
       recorder.onerror = () => {
         this.callbacks.warning(
-          'مرورگر ضبط را متوقف کرد. بخش موجود حفظ می‌شود؛ پیش از استخراج آن را بررسی کنید.',
+          'The browser stopped recording. Your audio is preserved. Review it before extracting.',
         );
         this.stop();
       };
@@ -128,7 +130,7 @@ export class BrowserRecorder {
       void this.monitor(stream);
       if (stream.getAudioTracks().some((track) => track.muted))
         this.interrupt(
-          'میکروفن صدا ارسال نمی‌کند. ضبط مکث شد؛ پس از بازگشت میکروفن ادامه دهید.',
+          'The microphone is not sending audio. Recording paused. Resume when the microphone returns.',
         );
     } catch (error: any) {
       this.cleanup();
@@ -136,7 +138,7 @@ export class BrowserRecorder {
       if (!this.disposed)
         this.callbacks.error(
           error.name === 'NotAllowedError'
-            ? 'اجازه دسترسی به میکروفن داده نشد. تنظیمات مرورگر را بررسی کنید.'
+            ? 'Microphone permission was denied. Check your browser settings.'
             : error.message,
         );
     }
@@ -160,7 +162,7 @@ export class BrowserRecorder {
       this.releaseWake();
     } catch {
       this.callbacks.warning(
-        'ضبط قابل ادامه نیست. بخش موجود برای پخش و بررسی حفظ می‌شود.',
+        'Recording cannot resume. Your audio is preserved for playback and review.',
       );
       this.stop();
     }
@@ -174,7 +176,7 @@ export class BrowserRecorder {
     const tracks = this.stream?.getAudioTracks() || [];
     if (!tracks.length || tracks.some((track) => track.readyState !== 'live')) {
       this.callbacks.warning(
-        'میکروفن قطع شده است. بخش قبلی حفظ می‌شود؛ برای ضبط بیشتر دوباره شروع کنید.',
+        'The microphone disconnected. Your audio is preserved. Start a new recording to capture more.',
       );
       this.stop();
       return;
@@ -184,7 +186,7 @@ export class BrowserRecorder {
       tracks.some((track) => track.muted)
     ) {
       this.callbacks.warning(
-        'میکروفن هنوز صدا ارسال نمی‌کند. این صفحه را باز نگه دارید و پس از بازگشت میکروفن دوباره ادامه دهید.',
+        'The microphone is still not sending audio. Keep this page visible and try resuming when it returns.',
       );
       return;
     }
@@ -210,7 +212,7 @@ export class BrowserRecorder {
       void this.acquireWake();
     } catch {
       this.callbacks.warning(
-        'ادامه ضبط ممکن نشد. بخش موجود حفظ می‌شود؛ آن را پخش و بررسی کنید.',
+        'Recording could not resume. Your audio is preserved. Play it and review it.',
       );
       this.stop();
     }
@@ -230,7 +232,7 @@ export class BrowserRecorder {
     clearInterval(this.timer);
     if (!this.requestedStop && !this.disposed)
       this.callbacks.warning(
-        'ضبط توسط مرورگر قطع شد. بخش ضبط‌شده حفظ شده است؛ پیش از استخراج آن را بررسی کنید.',
+        'The browser interrupted recording. Your audio is preserved. Review it before extracting.',
       );
     this.setState('stopping');
     this.cleanup();
@@ -246,13 +248,13 @@ export class BrowserRecorder {
         });
       } catch {
         this.callbacks.warning(
-          'مدت پخش محلی قابل اصلاح نبود. صوت حفظ شده است و پس از بارگذاری پخش استاندارد خواهد داشت.',
+          'The local playback duration could not be repaired. Your audio is preserved and will play normally after upload.',
         );
       }
     }
     if (this.disposed) return;
     if (blob.size) this.callbacks.blob(blob);
-    else this.callbacks.error('هیچ صدایی ضبط نشده است. دوباره تلاش کنید.');
+    else this.callbacks.error('No audio was recorded. Try again.');
     this.callbacks.seconds(Math.floor(this.clock.elapsed() / 1000));
     this.setState('stopped');
   }
@@ -308,7 +310,7 @@ export class BrowserRecorder {
           context.state !== 'closed'
         )
           this.interrupt(
-            'مرورگر پردازش صدا را مکث کرد. برای ادامه ضبط، این صفحه را باز کنید و «ادامه ضبط» را بزنید.',
+            'The browser paused audio processing. Return to this page and select Resume recording.',
           );
       });
     } catch {

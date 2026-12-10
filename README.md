@@ -1,6 +1,6 @@
 # DentalNote - dental examination and treatment planning
 
-A multi-user SvelteKit application with a Persian RTL workspace and an English LTR examination form. Clinical findings are manually editable. AI proposes structured changes for review; it never renders the form, finalises an examination or generates signatures.
+A multi-user SvelteKit application with English LTR examination forms, recording controls and printouts within a Persian workspace. Patient names use Latin spelling; occupations, addresses and clinical text are written in English. Clinical findings are manually editable. AI proposes structured changes for review; it never renders the form, finalises an examination or generates signatures.
 
 ## Run locally
 
@@ -51,7 +51,11 @@ Administrator status alone does not grant access to patient records. A student m
 6. Resolve warnings and choose **Final confirmation and print**. The server requires all four section confirmations and essential patient fields. Editing a section invalidates its confirmation; reopening a finalised record clears all confirmations. The printout marks defaults separately from dictated information.
 7. Print on A4 at 100% scale without browser headers/footers. Choose **Save as PDF** in the native print dialogue. Long content continues onto additional pages. Older/manual examinations retain their existing editor and per-change proposal selection.
 
-All identity strings preserve leading zeros. Dates are stored as Gregorian ISO `YYYY-MM-DD`; date fields support Jalali entry, and search supports ISO or Jalali dates with Persian digits. Student details are snapshotted at examination creation. Patient information and clinical content in earlier examination snapshots remain available in their revisions.
+Dictation may be in Persian or English. Extraction transliterates personal names into Latin letters (for example, علی رضایی → Ali Rezaei), translates occupations and address terms, and produces English clinical text, reasons and warnings. Original transcripts and source quotations retain their original language. Spoken Latin name spellings take precedence; review the spelling before confirming. Form digits are normalised to Western digits, preserving leading zeros.
+
+For an older Persian record, reopen it if finalised, then select **Convert to English** in the editor. Choose the appropriate data consent, review/edit the proposed English text and select **Apply English text**. Conversion uses the configured extraction model and counts towards AI limits. It changes text fields only; statuses, tooth selections, dates and ages are preserved. Deidentified conversion excludes patient identifiers and text containing known identifiers. Saving uses the normal version check, revision history and section confirmation rules. No conversion request is made just by opening or printing a record.
+
+Dates are stored as Gregorian ISO `YYYY-MM-DD`; date fields support Jalali entry, and search supports ISO or Jalali dates with Persian digits. Age in years is sufficient without a birth day/month. Student details are snapshotted at examination creation. Patient information and clinical content in earlier examination snapshots remain available in their revisions. Deidentification recognises historical identifier spellings after transliteration.
 
 ### Recording and playback on phones
 

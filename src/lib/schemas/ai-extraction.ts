@@ -273,37 +273,37 @@ export function proposedValue(exam: Examination, change: Change): unknown {
 
 export function changeLabel(change: Change) {
   const labels: Record<string, string> = {
-    'patientInformation.firstName': 'نام بیمار',
-    'patientInformation.lastName': 'نام خانوادگی بیمار',
-    'patientInformation.fatherName': 'نام پدر',
-    'patientInformation.gender': 'جنسیت',
-    'patientInformation.maritalStatus': 'وضعیت تأهل',
-    'patientInformation.occupation': 'شغل',
-    'patientInformation.mobileNumber': 'شماره همراه',
-    'patientInformation.nationalId': 'کد ملی',
-    'patientInformation.address': 'نشانی',
-    'patientInformation.dateOfBirth': 'تاریخ تولد',
-    'patientInformation.reportedAge': 'سن گزارش‌شده',
-    'examinationInformation.fileNumber': 'شماره پرونده',
-    'examinationInformation.examinationDate': 'تاریخ معاینه',
+    'patientInformation.firstName': 'Patient first name',
+    'patientInformation.lastName': 'Patient last name',
+    'patientInformation.fatherName': 'Father’s name',
+    'patientInformation.gender': 'Gender',
+    'patientInformation.maritalStatus': 'Marital status',
+    'patientInformation.occupation': 'Occupation',
+    'patientInformation.mobileNumber': 'Mobile number',
+    'patientInformation.nationalId': 'National ID',
+    'patientInformation.address': 'Address',
+    'patientInformation.dateOfBirth': 'Date of birth',
+    'patientInformation.reportedAge': 'Reported age',
+    'examinationInformation.fileNumber': 'Patient file number',
+    'examinationInformation.examinationDate': 'Examination date',
   };
   return labels[changePath(change)] || changePath(change);
 }
 
 export function changeSummary(exam: Examination, change: Change) {
   if (change.kind === 'age' && change.action !== 'clear' && change.value) {
-    return `${change.value.years} سال`;
+    return `${change.value.years} years`;
   }
   const value = proposedValue(exam, change);
-  if (value === null) return 'پاک کردن مقدار';
+  if (value === null) return 'Clear value';
   const labels: Record<string, string> = {
-    Male: 'مرد',
-    Female: 'زن',
-    Single: 'مجرد',
-    Married: 'متأهل',
+    Male: 'Male',
+    Female: 'Female',
+    Single: 'Single',
+    Married: 'Married',
   };
   return change.kind === 'date'
-    ? `تاریخ میلادی: ${value}`
+    ? `Gregorian date: ${value}`
     : labels[String(value)] || String(value);
 }
 
@@ -331,7 +331,7 @@ export function demographicWarnings(exam: Examination, changes: Change[]) {
   const birth = data.patientInformation.dateOfBirth;
   if (birth && (birth < range.earliest || birth > range.latest))
     return [
-      'سن گزارش‌شده با تاریخ تولد موجود سازگار نیست؛ پیش از تأیید بررسی کنید.',
+      'The reported age conflicts with the recorded date of birth. Review before confirming.',
     ];
   return [];
 }

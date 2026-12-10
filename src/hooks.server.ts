@@ -12,7 +12,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     const origin = event.request.headers.get('origin');
     if (origin !== event.url.origin)
       return json(
-        { error: { code: 'CSRF', message: 'مبدأ درخواست معتبر نیست.' } },
+        { error: { code: 'CSRF', message: 'Invalid request origin.' } },
         { status: 403 },
       );
   }
@@ -43,5 +43,5 @@ export const handle: Handle = async ({ event, resolve }) => {
   return response;
 };
 export const handleError = () => ({
-  message: 'خطای داخلی رخ داد. دوباره تلاش کنید.',
+  message: 'An internal error occurred. Try again.',
 });

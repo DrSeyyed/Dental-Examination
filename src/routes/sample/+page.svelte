@@ -6,15 +6,17 @@
 
 <div class="print-toolbar no-print">
   <div>
-    <h1>نمونه کاملاً ساختگی</h1>
-    <p>نمونه آموزشی فرم چاپی و نمودارهای پالمر؛ اطلاعات بیمار واقعی نیست.</p>
+    <h1>Fictional Teaching Sample</h1>
+    <p>
+      A fictional teaching example of the examination form and Palmer diagrams.
+    </p>
   </div>
   <div class="button-row">
-    <a class="btn btn-ghost" href="/dashboard">داشبورد</a><button
+    <a class="btn btn-ghost" href="/dashboard">Dashboard</a><button
       class="btn btn-primary"
       onclick={() => window.print()}
     >
-      چاپ / ذخیره PDF
+      Print / Save PDF
     </button>
   </div>
 </div>

@@ -144,19 +144,19 @@
     error = '';
     try {
       if (!examId) {
-        if (!ensureExam) throw new Error('ایجاد معاینه انجام نشد.');
-        phase = 'آماده‌سازی معاینه…';
+        if (!ensureExam) throw new Error('Could not create the examination.');
+        phase = 'Preparing examination…';
         const row = await ensureExam();
         examId = row.id;
       }
       if (audio) {
-        phase = 'ذخیره صوت…';
+        phase = 'Saving audio…';
         await persistAudio();
       }
       if (!transcript.trim()) {
         if (!selected)
-          throw new Error('ابتدا ضبط یا فایل صوتی را انتخاب کنید.');
-        phase = 'تبدیل صدا به متن…';
+          throw new Error('Record audio or select an audio file first.');
+        phase = 'Transcribing audio…';
         const result = await api(
           `recordings/${selected}/transcribe`,
           'POST',
@@ -171,13 +171,13 @@
       )
         await api(`recordings/${selected}`, 'PATCH', { transcript });
       const row = await api(`examinations/${examId}`);
-      phase = 'استخراج اطلاعات…';
+      phase = 'Extracting information…';
       const proposal = await api(`examinations/${examId}/extract`, 'POST', {
         transcript,
         consent,
         version: row.version,
       });
-      phase = 'آماده‌سازی بخش‌های بررسی…';
+      phase = 'Preparing review sections…';
       const result = await api(`examinations/${examId}/apply-changes`, 'POST', {
         proposalId: proposal.id,
         accepted: proposal.changes.map((_: unknown, i: number) => i),
@@ -216,7 +216,8 @@
     }
   }
   async function remove(id: string) {
-    if (!confirm('فایل صوتی و متن ذخیره‌شده آن حذف شود؟')) return;
+    if (!confirm('Delete this audio recording and its saved transcript?'))
+      return;
     try {
       await api(`recordings/${id}`, 'DELETE', {});
       if (selected === id) {
@@ -233,21 +234,21 @@
 <section class="panel audio-panel">
   <div class="section-heading">
     <div>
-      <span class="eyebrow">یادداشت بالینی</span>
-      <h2>صدا به اطلاعات ساختاریافته</h2>
+      <span class="eyebrow">Clinical Dictation</span>
+      <h2>Voice to Examination Details</h2>
     </div>
     <span class="recording-status" class:active={state === 'recording'}>
       {state === 'recording'
-        ? '● در حال ضبط'
+        ? '● Recording'
         : state === 'paused'
-          ? 'مکث'
+          ? 'Pause'
           : state === 'stopping'
-            ? 'آماده‌سازی صوت…'
+            ? 'Preparing audio…'
             : state === 'requesting'
-              ? 'در انتظار اجازه میکروفن…'
+              ? 'Waiting for microphone permission…'
               : busy
-                ? 'در حال پردازش…'
-                : 'آماده ضبط'}
+                ? 'Processing…'
+                : 'Ready to record'}
     </span>
   </div>
   {#if notice}<div class="alert alert-warning recording-warning" role="alert">
@@ -256,26 +257,26 @@
   {#if state === 'recording'}<div class="microphone-monitor" role="status">
       <span>
         {level === null
-          ? 'میکروفن متصل است'
+          ? 'Microphone connected'
           : quiet
-            ? 'صدایی دریافت نمی‌شود؛ میکروفن را بررسی کنید.'
-            : 'دریافت صدای میکروفن'}
+            ? 'No sound detected. Check your microphone.'
+            : 'Receiving microphone audio'}
       </span>
       {#if level !== null}<progress
           max="1"
           value={level}
-          aria-label="سطح صدای میکروفن"
+          aria-label="Microphone level"
         ></progress>{/if}
       <small>
         {wakeActive
-          ? 'صفحه هنگام ضبط روشن نگه داشته می‌شود.'
-          : 'هنگام ضبط، این صفحه را باز و روشن نگه دارید.'}
+          ? 'The screen will stay awake while recording.'
+          : 'Keep this page visible and the screen awake while recording.'}
       </small>
     </div>{/if}
   {#if simple}
     <p class="muted">
-      ضبط کنید، سپس «استخراج اطلاعات» را بزنید. ذخیره صوت، تبدیل به متن و تکمیل
-      پیش‌نویس با همین دکمه انجام می‌شود.
+      Record, then select Extract information. This saves the audio, transcribes
+      it and fills the draft in English.
     </p>
     <div class="recorder">
       <div class="record-timer" dir="ltr">
@@ -286,10 +287,10 @@
       <div class="record-controls">
         {#if state === 'recording' || state === 'paused'}
           <button class="btn btn-outline" onclick={pause}>
-            {state === 'paused' ? 'ادامه ضبط' : 'مکث'}
+            {state === 'paused' ? 'Resume recording' : 'Pause'}
           </button>
           <button class="btn btn-error" onclick={() => capture?.stop()}>
-            توقف ضبط
+            Stop recording
           </button>
         {:else}
           <button
@@ -298,10 +299,10 @@
             disabled={!mounted || busy || disabled || captureBusy}
           >
             ● {state === 'requesting'
-              ? 'در انتظار اجازه میکروفن…'
+              ? 'Waiting for microphone permission…'
               : audio
-                ? 'ضبط دوباره'
-                : 'شروع ضبط'}
+                ? 'Record again'
+                : 'Start recording'}
           </button>
         {/if}
       </div>
@@ -314,16 +315,18 @@
         class="audio-player"
       ></audio>{/if}
     <label class="field">
-      نوع داده و مجوز ارسال<select
+      Data type and consent<select
         class="select select-bordered"
         bind:value={consent}
         disabled={busy}
       >
-        <option value="fictional">داده ساختگی برای آموزش / آزمون</option>
+        <option value="fictional">Fictional data for teaching / testing</option>
         <option value="authorised">
-          صوت دارای شناسه، با مجوز مؤسسه و بیمار
+          Identifiable audio with institutional and patient authorisation
         </option>
-        <option value="deidentified">صوت بدون شناسه، با مجوز مؤسسه</option>
+        <option value="deidentified">
+          Deidentified audio with institutional authorisation
+        </option>
       </select>
     </label>
     <button
@@ -335,18 +338,18 @@
         captureBusy ||
         (!audio && !selected && !transcript.trim())}
     >
-      {busy ? phase : 'استخراج اطلاعات'}
+      {busy ? phase : 'Extract information'}
     </button>
     <p class="muted" aria-live="polite">
       {busy
         ? phase
-        : 'پس از استخراج: اطلاعات بیمار ← شرح بالینی ← سابقه پزشکی ← طرح درمان ← تأیید و چاپ'}
+        : 'After extraction: Patient details → Clinical findings → Medical history → Treatment plan → Confirm and print'}
     </p>
     {#if error}<div class="alert alert-error" role="alert">{error}</div>{/if}
     <details class="voice-options">
-      <summary>فایل صوتی، متن و ضبط‌های قبلی</summary>
+      <summary>Audio files, transcript and previous recordings</summary>
       <label class="upload-area">
-        انتخاب فایل صوتی<input
+        Choose audio file<input
           type="file"
           accept="audio/*,.mp4,.webm,.ogg"
           disabled={busy || captureBusy}
@@ -371,7 +374,7 @@
                 consent = r.consent_type || consent;
               }}
             />
-            ضبط {recordings.indexOf(r) + 1}
+            Recording {recordings.indexOf(r) + 1}
           </label><audio
             controls
             dir="ltr"
@@ -381,49 +384,49 @@
         </div>
       {/each}
       <label class="field">
-        متن قابل ویرایش<textarea
+        Editable transcript<textarea
           class="textarea textarea-bordered transcript"
           rows="6"
           bind:value={transcript}
           disabled={busy}></textarea>
       </label>
       <small class="muted">
-        ضبط ذخیره‌شده و متن موفق برای تلاش مجدد حفظ می‌شوند. صوت واقعی به
-        فعال‌سازی پردازش داده واقعی در تنظیمات مدیریت نیاز دارد.{realEnabled
-          ? ' فعال است.'
+        Saved audio and successful transcripts are reused on retry. Real-patient
+        audio requires real-patient processing to be enabled in admin settings.{realEnabled
+          ? ' Enabled.'
           : ''}
       </small>
     </details>
   {:else}
     <p class="muted">
-      مشخصات بیمار، سن یا تاریخ تولد شمسی/میلادی و یافته‌های بالینی را در یک ضبط
-      بگویید. اصطلاحات انگلیسی و اصلاحات گفتاری پشتیبانی می‌شوند؛ تغییرات
-      پیشنهادی را پیش از ثبت بررسی می‌کنید.
+      Dictate patient details, age and clinical findings in Persian or English.
+      Names are transliterated into Latin script and form entries are written in
+      English. Review the proposed changes before applying them.
     </p>
     <div class="privacy-box">
-      <b>پیش از ارسال صوت</b>
+      <b>Before sending audio</b>
       <p>
-        نام، کد ملی، نشانی و تلفن نیز قابل استخراج هستند. برای صوت دارای مشخصات
-        واقعی بیمار، گزینه «صوت دارای شناسه» و مجوز مربوط را انتخاب کنید. در
-        حالت بدون شناسه، مشخصات شناسایی موجود در پرونده از متن ارسالی حذف
-        می‌شوند.
+        Names, National ID, address and phone can also be extracted. Select
+        identifiable audio only with the required authorisation. In deidentified
+        mode, known patient identifiers are removed from the submitted text.
       </p>
       <label class="field">
-        نوع داده و مجوز ارسال<select
+        Data type and consent<select
           class="select select-bordered"
           bind:value={consent}
         >
           <option value="fictional">
-            داده کاملاً ساختگی برای آموزش / آزمون
+            Entirely fictional data for teaching / testing
           </option><option value="deidentified">
-            صوت بدون شناسه بیمار، با مجوز مؤسسه
+            Deidentified audio with institutional authorisation
           </option><option value="authorised">
-            صوت دارای شناسه، با مجوز صریح مؤسسه و بیمار
+            Identifiable audio with explicit institutional and patient
+            authorisation
           </option>
         </select>
       </label><small>
-        پردازش داده واقعی به فعال‌سازی تنظیمات سرور مؤسسه نیاز دارد.{realEnabled
-          ? ' فعال‌سازی سرور تأیید شد.'
+        Real-patient processing must be enabled by your institution.{realEnabled
+          ? ' Enabled by the server.'
           : ''}
       </small>
     </div>
@@ -438,23 +441,23 @@
             class="btn btn-outline"
             onclick={pause}
           >
-            {state === 'paused' ? 'ادامه ضبط' : 'مکث'}
+            {state === 'paused' ? 'Resume recording' : 'Pause'}
           </button><button
             class="btn btn-error"
             onclick={() => capture?.stop()}
           >
-            توقف
+            Stop
           </button>{:else}<button
             class="btn btn-primary"
             onclick={start}
             disabled={!mounted || busy || disabled || captureBusy}
           >
-            ● {audio ? 'ضبط دوباره' : 'شروع ضبط'}
+            ● {audio ? 'Record again' : 'Start recording'}
           </button>{/if}
       </div>
     </div>
     <label class="upload-area">
-      یا فایل صوتی را انتخاب کنید<input
+      Or choose an audio file<input
         type="file"
         accept="audio/*,.mp4,.webm,.ogg"
         disabled={busy || disabled || captureBusy}
@@ -476,13 +479,13 @@
           onclick={upload}
           disabled={busy || disabled}
         >
-          بارگذاری خصوصی
+          Upload privately
         </button><button
           class="btn btn-ghost btn-sm"
           onclick={clear}
           disabled={busy}
         >
-          حذف ضبط محلی
+          Discard local recording
         </button>
       </div>{/if}{#if error}<div class="alert alert-error" role="alert">
         {error}
@@ -492,15 +495,15 @@
           class="recording-item"
         >
           <div>
-            <b>ضبط {recordings.indexOf(r) + 1}</b><small>
-              {Math.round(r.duration)} ثانیه · {r.processing_status ===
+            <b>Recording {recordings.indexOf(r) + 1}</b><small>
+              {Math.round(r.duration)} seconds · {r.processing_status ===
               'transcribing'
-                ? 'تبدیل صوت'
+                ? 'Transcribing'
                 : r.processing_status === 'error'
-                  ? 'خطای پردازش'
+                  ? 'Processing error'
                   : r.transcript
-                    ? 'متن آماده'
-                    : 'آماده پردازش'}
+                    ? 'Transcript ready'
+                    : 'Ready to process'}
             </small>
           </div>
           <audio
@@ -515,32 +518,32 @@
               disabled={busy || disabled}
               onclick={() => transcribe(r.id)}
             >
-              {r.transcript ? 'بازیابی متن' : 'تبدیل به متن'}
+              {r.transcript ? 'Retrieve transcript' : 'Transcribe'}
             </button><button
               class="btn btn-sm btn-ghost danger"
               disabled={busy}
               onclick={() => remove(r.id)}
             >
-              حذف
+              Delete
             </button>
           </div>
         </div>{/each}
     </div>
     <label class="field">
-      متن قابل ویرایش<textarea
+      Editable transcript<textarea
         class="textarea textarea-bordered transcript"
         rows="8"
-        placeholder="متن ضبط شامل مشخصات بیمار، سن یا تاریخ تولد و یادداشت بالینی…"
+        placeholder="Dictation with patient details, age and clinical findings…"
         bind:value={transcript}
         {disabled}></textarea>
     </label><small class="muted">
-      برای استخراج مجدد، نیازی به ارسال دوباره صوت نیست.
+      You can extract again without uploading the audio again.
     </small>{#if selected}<button
         class="btn btn-sm btn-outline"
         onclick={saveTranscript}
         disabled={busy || disabled}
       >
-        ذخیره اصلاحات متن
+        Save transcript edits
       </button>{/if}
   {/if}
 </section>

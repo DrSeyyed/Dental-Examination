@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { allTeeth } from '../utils/dental-numbering';
+import { normaliseDigits } from '../utils/dates';
 export const text = z.string().max(10000).nullable();
 export const date = z
   .string()
@@ -243,6 +244,14 @@ export function blankExamination(
   };
 }
 export function normaliseExam(data: Examination) {
+  function digits(value: any): any {
+    if (typeof value === 'string') return normaliseDigits(value);
+    if (Array.isArray(value)) return value.map(digits);
+    if (value && typeof value === 'object')
+      for (const key of Object.keys(value)) value[key] = digits(value[key]);
+    return value;
+  }
+  digits(data);
   for (const key of treatmentKeys)
     for (const p of data.treatmentPlan[key].procedures)
       p.teeth = [...new Set(p.teeth)];

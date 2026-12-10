@@ -33,7 +33,15 @@ import {
   canRead,
 } from '../src/lib/server/examinations';
 import { sampleExamination } from '../src/lib/sample';
-import { extract, redactIdentifiers } from '../src/lib/server/openai';
+import {
+  applyEnglishTranslations,
+  englishFields,
+} from '../src/lib/utils/english-examination';
+import {
+  extract,
+  redactIdentifiers,
+  translateExamToEnglish,
+} from '../src/lib/server/openai';
 import { POST, GET, PUT, HEAD } from '../src/routes/api/[...path]/+server';
 import { handle } from '../src/hooks.server';
 import {
@@ -95,6 +103,152 @@ beforeEach(() => {
   mocked.chat.mockReset();
   mocked.client.mockReset();
 });
+describe('English-only forms and saved-record conversion', () => {
+  it('returns reviewable Latin names and English clinical text without saving until applied', async () => {
+    const u = await register(profile());
+    const original = sampleExamination();
+    original.patientInformation.firstName = 'علی';
+    original.patientInformation.occupation = 'معلم';
+    original.mucosalLesions.diagnosis = 'ضایعه ندارد';
+    const obsolete =
+      'فقط سن گزارش شده است. بازه احتمالی تولد میلادی: 1995-12-10 تا 1996-12-09. تاریخ تولد دقیق نیاز به تأیید دارد.';
+    const e = createExam(u, original);
+    const historical = structuredClone(original);
+    historical.reviewWarnings = [obsolete];
+    db.prepare('UPDATE examinations SET structured_data_json=? WHERE id=?').run(
+      JSON.stringify(historical),
+      e.id,
+    );
+    const translations = englishFields(original).map((field, i) => ({
+      ...field,
+      english: ['Ali', 'Teacher', 'No mucosal lesions'][i],
+    }));
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: { translations },
+      usage: {},
+    });
+    const result = await translateExamToEnglish(u, e.id, 'fictional', 1);
+    expect(result.translations).toEqual(translations);
+    expect(readExam(getExam(u, e.id)).data.patientInformation.firstName).toBe(
+      'علی',
+    );
+    const applied = await request(u, `examinations/${e.id}`, 'PUT', {
+      data: applyEnglishTranslations(original, result.translations),
+      version: result.version,
+    });
+    expect(applied.status).toBe(200);
+    expect(applied.body.data.patientInformation.firstName).toBe('Ali');
+    expect(applied.body.data.treatmentPlan).toEqual(original.treatmentPlan);
+    expect(applied.body.data.medicalHistory).toEqual(original.medicalHistory);
+    expect(
+      db
+        .prepare(
+          'SELECT count(*) n FROM examination_revisions WHERE examination_id=?',
+        )
+        .get(e.id),
+    ).toEqual({ n: 2 });
+  });
+  it('enforces ownership, version and real-patient consent before any conversion request', async () => {
+    const u = await register(profile());
+    const other = await register(profile(2));
+    const original = sampleExamination();
+    original.patientInformation.firstName = 'علی';
+    const e = createExam(u, original);
+    await expect(
+      translateExamToEnglish(other, e.id, 'fictional', 1),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      translateExamToEnglish(u, e.id, 'fictional', 2),
+    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    await expect(
+      translateExamToEnglish(u, e.id, 'authorised', 1),
+    ).rejects.toMatchObject({ code: 'REAL_PATIENT_AI_DISABLED' });
+    expect(mocked.parse).not.toHaveBeenCalled();
+  });
+  it('does not send native names in deidentified mode after English conversion', async () => {
+    const u = await register(profile());
+    const original = sampleExamination();
+    original.patientInformation.firstName = 'علی';
+    const e = createExam(u, original);
+    const next = structuredClone(original);
+    next.patientInformation.firstName = 'Ali';
+    saveExam(u, e.id, next, 1);
+    writeSystemSettings(db, {
+      ...getSystemSettings(),
+      realPatientAIEnabled: true,
+    });
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: { changes: [], warnings: [] },
+      usage: {},
+    });
+    await extract(u, e.id, 'علی درد ندارد', 'deidentified', 2);
+    expect(mocked.parse.mock.calls[0][0].input[1].content).not.toContain('علی');
+    const converted = await translateExamToEnglish(u, e.id, 'deidentified', 2);
+    expect(converted.translations).toEqual([]);
+    expect(mocked.parse).toHaveBeenCalledTimes(1);
+  });
+  it.each(['wrong-path', 'missing-field', 'non-English'])(
+    'rejects invalid conversion output: %s',
+    async (caseName) => {
+      const u = await register(profile());
+      const original = sampleExamination();
+      original.patientInformation.firstName = 'علی';
+      const e = createExam(u, original);
+      const translations =
+        caseName === 'missing-field'
+          ? []
+          : [
+              {
+                path:
+                  caseName === 'wrong-path'
+                    ? 'medicalHistory.allergies.status'
+                    : 'patientInformation.firstName',
+                original: 'علی',
+                english: caseName === 'non-English' ? 'علی' : 'Ali',
+              },
+            ];
+      mocked.parse.mockResolvedValue({
+        status: 'completed',
+        output_parsed: { translations },
+        usage: {},
+      });
+      await expect(
+        translateExamToEnglish(u, e.id, 'fictional', 1),
+      ).rejects.toMatchObject({ code: 'INVALID_OUTPUT' });
+      expect(getExam(u, e.id).structured_data_json).toBe(
+        e.structured_data_json,
+      );
+    },
+  );
+  it('rejects a new dictated form value that remains in Persian while preserving Persian evidence', async () => {
+    const u = await register(profile());
+    const e = createExam(u, sampleExamination());
+    mocked.parse.mockResolvedValue({
+      status: 'completed',
+      output_parsed: {
+        changes: [
+          {
+            kind: 'patient',
+            path: 'firstName',
+            action: 'replace',
+            value: 'علی',
+            evidence: 'علی',
+            reason: '',
+          },
+        ],
+        warnings: [],
+      },
+      usage: {},
+    });
+    await expect(extract(u, e.id, 'علی', 'fictional', 1)).rejects.toMatchObject(
+      { code: 'INVALID_OUTPUT' },
+    );
+    expect(getExam(u, e.id).structured_data_json).toBe(e.structured_data_json);
+  });
+});
+
 function cookieJar() {
   const values = new Map<string, string>();
   return {
@@ -916,14 +1070,14 @@ describe('voice-first examination review', () => {
             kind: 'patient',
             path: 'firstName',
             action: 'replace',
-            value: 'ساختگی',
+            value: 'Sakhtegi',
             ...shared,
           },
           {
             kind: 'patient',
             path: 'lastName',
             action: 'replace',
-            value: 'آزمایشی',
+            value: 'Azmayeshi',
             ...shared,
           },
           {
@@ -1130,7 +1284,7 @@ describe('mocked strict extraction', () => {
         kind: 'patient',
         path: 'firstName',
         action: 'replace',
-        value: 'علی',
+        value: 'Ali',
         evidence: 'نام بیمار علی نمونه است',
         reason: 'Stated first name',
       },
@@ -1138,7 +1292,7 @@ describe('mocked strict extraction', () => {
         kind: 'patient',
         path: 'lastName',
         action: 'replace',
-        value: 'نمونه',
+        value: 'Nemouneh',
         evidence: 'نام بیمار علی نمونه است',
         reason: 'Stated surname',
       },
@@ -1194,8 +1348,8 @@ describe('mocked strict extraction', () => {
     );
     expect(applied.status).toBe(200);
     expect(applied.body.data.patientInformation).toMatchObject({
-      firstName: 'علی',
-      lastName: 'نمونه',
+      firstName: 'Ali',
+      lastName: 'Nemouneh',
       nationalId: '0012345678',
       dateOfBirth: '1991-03-21',
       reportedAge: { years: 35, months: null, referenceDate: '2026-12-09' },
@@ -1232,7 +1386,7 @@ describe('mocked strict extraction', () => {
             kind: 'patient',
             path: 'firstName',
             action: 'replace',
-            value: 'علی',
+            value: 'Ali',
             evidence: 'علی',
             reason: '',
           },
@@ -1285,7 +1439,7 @@ describe('mocked strict extraction', () => {
             kind: 'patient',
             path: 'firstName',
             action: 'replace',
-            value: 'علی',
+            value: 'Ali',
             evidence: 'علی',
             reason: '',
           },
@@ -1299,7 +1453,7 @@ describe('mocked strict extraction', () => {
     ).rejects.toMatchObject({ code: 'INVALID_OUTPUT' });
     expect(mocked.parse).toHaveBeenCalledTimes(2);
     expect(readExam(getExam(u, e.id)).data.patientInformation.firstName).toBe(
-      'بیمار',
+      'Fictional',
     );
   });
   it.each([
@@ -1315,7 +1469,7 @@ describe('mocked strict extraction', () => {
       kind: 'patient',
       path: 'firstName',
       action: 'replace',
-      value: 'علی',
+      value: 'Ali',
       evidence: 'not in transcript',
       reason: '',
     },
