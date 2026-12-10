@@ -238,7 +238,7 @@ const handler: RequestHandler = async (event) => {
       const p = db
         .prepare('SELECT * FROM patients WHERE id=? AND owner_user_id=?')
         .get(path[1], user.id);
-      if (!p) fail(404, 'NOT_FOUND', 'Patient not found.');
+      if (!p) fail(404, 'NOT_FOUND', 'بیمار یافت نشد.');
       return ok({
         patient: p,
         examinations: db
@@ -299,7 +299,7 @@ const handler: RequestHandler = async (event) => {
               .strict(),
           );
           if (p.version !== e.version)
-            fail(409, 'VERSION_CONFLICT', 'Reload the page.');
+            fail(409, 'VERSION_CONFLICT', 'صفحه را تازه کنید.');
           const rs = recordingList(examId) as {
             id: string;
             deleted_at: string | null;
@@ -352,11 +352,7 @@ const handler: RequestHandler = async (event) => {
           e.version !== p.version ||
           e.status === 'finalised'
         )
-          fail(
-            409,
-            'VERSION_CONFLICT',
-            'The examination has changed. Reload the page.',
-          );
+          fail(409, 'VERSION_CONFLICT', 'وضعیت پرونده تغییر کرده است.');
         const data = examinationSchema.parse(
           JSON.parse(e.structured_data_json),
         );
@@ -369,13 +365,13 @@ const handler: RequestHandler = async (event) => {
           fail(
             400,
             'REVIEW_REQUIRED',
-            'Review and confirm all sections in order.',
+            'همه بخش‌ها را به ترتیب بررسی و تأیید کنید.',
           );
         if (data.reviewWarnings.length)
           fail(
             400,
             'UNRESOLVED_WARNINGS',
-            'Review and resolve clinical warnings first.',
+            'ابتدا هشدارهای بالینی را بررسی و رفع کنید.',
           );
         if (
           !data.patientInformation.firstName ||
@@ -385,7 +381,7 @@ const handler: RequestHandler = async (event) => {
           fail(
             400,
             'REQUIRED_FIELDS',
-            'Complete the patient’s first name, last name and file number.',
+            'نام، نام خانوادگی و شماره پرونده را کامل کنید.',
           );
         db.transaction(() => {
           db.prepare(
@@ -411,11 +407,7 @@ const handler: RequestHandler = async (event) => {
           e.status !== 'finalised' ||
           e.version !== p.version
         )
-          fail(
-            409,
-            'VERSION_CONFLICT',
-            'The examination has changed. Reload the page.',
-          );
+          fail(409, 'VERSION_CONFLICT', 'وضعیت پرونده تغییر کرده است.');
         const reopened = examinationSchema.parse(
           JSON.parse(e.structured_data_json),
         );
@@ -451,11 +443,11 @@ const handler: RequestHandler = async (event) => {
             Number(request.headers.get('content-length')) >
             (getSystemSettings().maxAudioUploadMB + 1) * 1024 * 1024
           )
-            fail(413, 'AUDIO_SIZE', 'The file is too large.');
+            fail(413, 'AUDIO_SIZE', 'حجم فایل زیاد است.');
           const form = await request.formData();
           const file = form.get('audio');
           if (!(file instanceof File))
-            fail(400, 'AUDIO_REQUIRED', 'No audio file selected.');
+            fail(400, 'AUDIO_REQUIRED', 'فایل صوتی انتخاب نشده است.');
           return ok(
             await uploadAudio(user, examId, file, String(form.get('consent'))),
             201,
@@ -518,14 +510,14 @@ const handler: RequestHandler = async (event) => {
               fail(
                 409,
                 'PROPOSAL_STALE',
-                'The proposal is outdated. Process the text again.',
+                'پیشنهاد قدیمی است؛ متن را دوباره پردازش کنید.',
               );
             const parsed = extractionSchema.parse({
               changes: JSON.parse(proposal.changes_json),
               warnings: JSON.parse(proposal.warnings_json),
             });
             if (p.accepted.some((i) => i >= parsed.changes.length))
-              fail(400, 'INVALID_CHANGE', 'Invalid selected change.');
+              fail(400, 'INVALID_CHANGE', 'تغییر انتخاب‌شده معتبر نیست.');
             const selectedChanges = [...new Set(p.accepted)].map(
               (i) => parsed.changes[i],
             );
@@ -538,7 +530,7 @@ const handler: RequestHandler = async (event) => {
                 fail(
                   400,
                   'REVIEW_MODE',
-                  'Defaults are only available in the guided workflow.',
+                  'پیش‌فرض‌ها مخصوص روند مرحله‌ای هستند.',
                 );
               data = defaultUnmentioned(data, selectedChanges.map(changePath));
             }
@@ -576,9 +568,9 @@ const handler: RequestHandler = async (event) => {
         }
         if (method === 'PATCH') {
           if (getExam(user, r.examination_id, true).status === 'finalised')
-            fail(409, 'FINALISED', 'Reopen the examination before editing.');
+            fail(409, 'FINALISED', 'ابتدا بازنگری را آغاز کنید.');
           if (r.processing_status === 'transcribing')
-            fail(409, 'BUSY', 'Transcription is already in progress.');
+            fail(409, 'BUSY', 'تبدیل صوت در حال اجرا است.');
           const p = await body(
             request,
             z.object({ transcript: z.string().max(50000) }).strict(),
@@ -653,7 +645,7 @@ const handler: RequestHandler = async (event) => {
             .all(),
         });
     }
-    fail(404, 'NOT_FOUND', 'Request endpoint not found.');
+    fail(404, 'NOT_FOUND', 'مسیر درخواست یافت نشد.');
   } catch (e) {
     if (e instanceof ApiError)
       return json(
@@ -664,7 +656,7 @@ const handler: RequestHandler = async (event) => {
       {
         error: {
           code: 'INTERNAL_ERROR',
-          message: 'An internal error occurred. Try again.',
+          message: 'خطای داخلی رخ داد. دوباره تلاش کنید.',
         },
       },
       { status: 500 },

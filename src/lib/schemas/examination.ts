@@ -244,14 +244,12 @@ export function blankExamination(
   };
 }
 export function normaliseExam(data: Examination) {
-  function digits(value: any): any {
-    if (typeof value === 'string') return normaliseDigits(value);
-    if (Array.isArray(value)) return value.map(digits);
-    if (value && typeof value === 'object')
-      for (const key of Object.keys(value)) value[key] = digits(value[key]);
-    return value;
-  }
-  digits(data);
+  for (const [key, value] of Object.entries(data.patientInformation))
+    if (typeof value === 'string')
+      Object.assign(data.patientInformation, { [key]: normaliseDigits(value) });
+  data.examinationInformation.fileNumber = normaliseDigits(
+    data.examinationInformation.fileNumber,
+  );
   for (const key of treatmentKeys)
     for (const p of data.treatmentPlan[key].procedures)
       p.teeth = [...new Set(p.teeth)];

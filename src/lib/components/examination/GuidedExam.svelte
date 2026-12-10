@@ -8,12 +8,12 @@
   import EnglishConversion from './EnglishConversion.svelte';
   export let data;
   const steps = [
-    ['voice', 'Recording'],
-    ['patient', 'Patient Details'],
-    ['clinical', 'Clinical Findings'],
-    ['medical', 'Medical History'],
-    ['treatment', 'Treatment Plan'],
-    ['review', 'Confirm and Print'],
+    ['voice', 'ضبط صوت'],
+    ['patient', 'اطلاعات بیمار'],
+    ['clinical', 'شرح بالینی'],
+    ['medical', 'سابقه پزشکی'],
+    ['treatment', 'طرح درمان'],
+    ['review', 'تأیید و چاپ'],
   ];
   let row = data.exam;
   let exam: Examination = structuredClone(row.data);
@@ -82,7 +82,7 @@
     try {
       await saveDraft();
       if (next > firstPending(exam))
-        throw new Error('Confirm the previous sections first.');
+        throw new Error('ابتدا بخش‌های قبلی را تأیید کنید.');
       step = next;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e: any) {
@@ -134,7 +134,7 @@
     }
   }
   async function reopen() {
-    const reason = prompt('Reason for reopening (at least 5 characters):');
+    const reason = prompt('دلیل آغاز بازنگری (حداقل ۵ نویسه):');
     if (!reason) return;
     try {
       update(
@@ -149,10 +149,7 @@
     }
   }
   async function remove() {
-    if (
-      !confirm('Permanently delete this examination and its audio recordings?')
-    )
-      return;
+    if (!confirm('این معاینه و فایل‌های صوتی آن برای همیشه حذف شوند؟')) return;
     try {
       await api(`examinations/${row.id}`, 'DELETE', {
         confirm: true,
@@ -167,13 +164,13 @@
 
 <div class="page-heading">
   <div>
-    <a class="back-link" href="/dashboard">Examinations /</a>
+    <a class="back-link" href="/dashboard">پرونده‌های معاینه /</a>
     <h1>
-      {exam.patientInformation.firstName || 'Examination'}
-      {exam.patientInformation.lastName || 'New'}
+      {exam.patientInformation.firstName || 'معاینه'}
+      {exam.patientInformation.lastName || 'جدید'}
     </h1>
     <p class="muted">
-      File <bdi>{exam.examinationInformation.fileNumber}</bdi> ·
+      پرونده <bdi>{exam.examinationInformation.fileNumber}</bdi> ·
       <span class="status-pill {row.status}">{statusLabels[row.status]}</span>
     </p>
   </div>
@@ -181,17 +178,17 @@
 {#if error}<div class="alert alert-error" role="alert">{error}</div>{/if}
 {#if row.status === 'finalised'}
   <section class="panel guided-complete">
-    <h2>Examination Finalised</h2>
-    <p>All sections have been reviewed. The form is ready to print.</p>
+    <h2>معاینه تأیید و نهایی شده است</h2>
+    <p>همه بخش‌ها بررسی شده‌اند. فرم چاپی آماده است.</p>
     <a class="btn btn-primary" href={`/examinations/${row.id}/print?print=1`}>
-      Print / Save PDF
+      چاپ / ذخیره PDF
     </a>
     <button class="btn btn-outline" onclick={reopen}>
-      Reopen for editing
+      آغاز بازنگری برای اصلاح
     </button>
   </section>
 {:else}
-  <nav class="exam-steps" aria-label="Examination steps">
+  <nav class="exam-steps" aria-label="مراحل معاینه">
     {#each steps as [key, label], i (key)}
       <button
         class:current={i === step}
@@ -228,19 +225,19 @@
           class="btn btn-outline"
           onclick={() => go(firstPending(exam))}
         >
-          Continue reviewing existing information
+          ادامه بررسی اطلاعات موجود
         </button>{/if}
     {:else}
       <div class="section-heading">
-        <p class="eyebrow">Step {step + 1} of 6</p>
-        <span class="muted">Review, edit and confirm</span>
+        <p class="eyebrow">مرحله {step + 1} از ۶</p>
+        <span class="muted">بررسی، اصلاح و تأیید</span>
       </div>
       {#if step === 5}
         <section class="panel review-summary">
-          <h2>Ready for Final Approval</h2>
+          <h2>آماده تأیید نهایی</h2>
           <p>
             {exam.patientInformation.firstName}
-            {exam.patientInformation.lastName} · Examination date
+            {exam.patientInformation.lastName} · تاریخ معاینه
             <bdi dir="ltr">{exam.examinationInformation.examinationDate}</bdi>
           </p>
           <div class="confirmation-list">
@@ -249,20 +246,20 @@
               </span>{/each}
           </div>
           {#if exam.workflow.assumedPaths.length}<p class="muted">
-              {exam.workflow.assumedPaths.length} unmentioned items were reviewed
-              and confirmed as negative or not indicated.
+              {exam.workflow.assumedPaths.length} مورد ذکرنشده با پیش‌فرض منفی / عدم
+              نیاز در بخش‌های مربوط بررسی و تأیید شده‌اند.
             </p>{/if}
         </section>
       {/if}
       {#if step === 1}
         <div class="notice patient-reuse">
           {#if selectedPatientId}<p>
-              An existing patient has been selected. Review the merged details
-              before confirming.
+              پرونده بیمار قبلی انتخاب شده است؛ اطلاعات ادغام‌شده زیر را پیش از
+              تأیید بررسی کنید.
             </p>
           {:else if matches.length}<p>
-              An existing patient record was found. Select the correct patient
-              to add this examination to that record.
+              بیمار دارای پرونده قبلی است. برای ثبت این معاینه در همان پرونده،
+              بیمار درست را انتخاب کنید.
             </p>{/if}
           {#each matches as patient (patient.id)}<div class="reuse-result">
               <span>
@@ -275,8 +272,8 @@
                 onclick={() => choosePatient(patient)}
               >
                 {selectedPatientId === patient.id
-                  ? 'Selected'
-                  : 'Use existing record'}
+                  ? 'انتخاب شده'
+                  : 'استفاده از پرونده قبلی'}
               </button>
             </div>{/each}
           <button
@@ -284,7 +281,7 @@
             disabled={!mounted || busy}
             onclick={() => findExisting().catch((e) => (error = e.message))}
           >
-            Find existing patient
+            جستجوی بیمار قبلی
           </button>
         </div>
       {/if}
@@ -311,7 +308,7 @@
           disabled={!mounted || busy}
           onclick={() => go(step - 1)}
         >
-          Previous step
+          مرحله قبل
         </button>
         {#if step < 5}
           <button
@@ -319,7 +316,7 @@
             disabled={!mounted || busy}
             onclick={confirmSection}
           >
-            {busy ? 'Saving…' : `Confirm ${steps[step][1]} and continue`}
+            {busy ? 'در حال ذخیره…' : `تأیید ${steps[step][1]} و ادامه`}
           </button>
         {:else}
           <button
@@ -327,19 +324,19 @@
             disabled={!mounted || busy || exam.reviewWarnings.length > 0}
             onclick={finalise}
           >
-            {busy ? 'Finalising…' : 'Finalise and print'}
+            {busy ? 'در حال نهایی‌سازی…' : 'تأیید نهایی و چاپ'}
           </button>
         {/if}
       </div>
     {/if}
     <details class="voice-options">
-      <summary>Record options</summary>
+      <summary>گزینه‌های پرونده</summary>
       <p class="muted">
-        The file number is generated automatically and can be edited in Patient
-        Details.
+        شماره پرونده به‌صورت خودکار ساخته شده و در مرحله اطلاعات بیمار قابل
+        تغییر است.
       </p>
       <button class="btn btn-ghost danger" disabled={busy} onclick={remove}>
-        Delete examination
+        حذف معاینه
       </button>
     </details>
   </div>

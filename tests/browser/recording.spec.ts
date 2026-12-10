@@ -83,16 +83,16 @@ test('keeps a seekable LTR preview and pauses safely on background, mute and mic
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/examinations/new');
-  await page.getByRole('button', { name: 'Start recording' }).click();
-  await expect(page.locator('.recording-status')).toContainText('Recording');
+  await page.getByRole('button', { name: 'شروع ضبط' }).click();
+  await expect(page.locator('.recording-status')).toContainText('در حال ضبط');
   await expect(page.locator('.record-timer')).toHaveText('00:01');
   await expect
     .poll(() => page.evaluate(() => (window as any).wakeRequests))
     .toBe(1);
   await page.evaluate(() => (window as any).setVisibility('hidden'));
-  await expect(page.locator('.recording-status')).toHaveText('Pause');
+  await expect(page.locator('.recording-status')).toHaveText('مکث');
   await expect(page.locator('.recording-warning')).toContainText(
-    'page was hidden',
+    'خروج از این صفحه',
   );
   await expect
     .poll(() => page.evaluate(() => (window as any).wakeReleases))
@@ -102,24 +102,18 @@ test('keeps a seekable LTR preview and pauses safely on background, mute and mic
   await page.waitForTimeout(1300);
   await expect(page.locator('.record-timer')).toHaveText(pausedTime!);
   await page.evaluate(() => (window as any).setVisibility('visible'));
-  await expect(page.locator('.recording-status')).toHaveText('Pause');
-  await page
-    .getByRole('button', { name: 'Resume recording', exact: true })
-    .click();
-  await expect(page.locator('.recording-status')).toContainText('Recording');
+  await expect(page.locator('.recording-status')).toHaveText('مکث');
+  await page.getByRole('button', { name: 'ادامه ضبط', exact: true }).click();
+  await expect(page.locator('.recording-status')).toContainText('در حال ضبط');
   await expect(page.locator('.record-timer')).toHaveText('00:02');
   await page.evaluate(() => (window as any).setMicMuted(true));
-  await expect(page.locator('.recording-status')).toHaveText('Pause');
-  await expect(page.locator('.recording-warning')).toContainText('interrupted');
-  await page
-    .getByRole('button', { name: 'Resume recording', exact: true })
-    .click();
-  await expect(page.locator('.recording-status')).toHaveText('Pause');
+  await expect(page.locator('.recording-status')).toHaveText('مکث');
+  await expect(page.locator('.recording-warning')).toContainText('قطع شد');
+  await page.getByRole('button', { name: 'ادامه ضبط', exact: true }).click();
+  await expect(page.locator('.recording-status')).toHaveText('مکث');
   await page.evaluate(() => (window as any).setMicMuted(false));
-  await page
-    .getByRole('button', { name: 'Resume recording', exact: true })
-    .click();
-  await expect(page.locator('.recording-status')).toContainText('Recording');
+  await page.getByRole('button', { name: 'ادامه ضبط', exact: true }).click();
+  await expect(page.locator('.recording-status')).toContainText('در حال ضبط');
   await expect(page.locator('.record-timer')).toHaveText('00:03');
   await page.evaluate(() => {
     const track = (window as any).capturedMic.getAudioTracks()[0];
@@ -127,7 +121,7 @@ test('keeps a seekable LTR preview and pauses safely on background, mute and mic
     track.dispatchEvent(new Event('ended'));
   });
   await expect(page.locator('.recording-warning')).toContainText(
-    'microphone disconnected',
+    'ارتباط میکروفن قطع',
   );
   const player = page.locator('audio.audio-player');
   await expect(player).toBeVisible();
@@ -225,16 +219,16 @@ test('keeps a seekable LTR preview and pauses safely on background, mute and mic
   // A failed new capture must not silently process the previously selected recording.
   await page.goto(`/examinations/${saved.examId}`);
   await expect(
-    page.getByRole('button', { name: 'Extract information', exact: true }),
+    page.getByRole('button', { name: 'استخراج اطلاعات', exact: true }),
   ).toBeEnabled();
   await page.evaluate(() => {
     (window as any).failCapture = true;
   });
-  await page.getByRole('button', { name: 'Start recording' }).click();
+  await page.getByRole('button', { name: 'شروع ضبط' }).click();
   await expect(page.getByRole('alert')).toContainText(
     'Synthetic microphone unavailable',
   );
   await expect(
-    page.getByRole('button', { name: 'Extract information', exact: true }),
+    page.getByRole('button', { name: 'استخراج اطلاعات', exact: true }),
   ).toBeDisabled();
 });

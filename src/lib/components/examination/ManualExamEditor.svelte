@@ -15,10 +15,10 @@
   } from '#lib/schemas/ai-extraction';
   export let data;
   const actionLabels: Record<string, string> = {
-    add: 'Add',
-    replace: 'Replace',
-    clear: 'Clear',
-    remove: 'Delete',
+    add: 'افزودن',
+    replace: 'جایگزینی',
+    clear: 'پاک کردن',
+    remove: 'حذف',
   };
   let row = data.exam,
     exam = structuredClone(row.data),
@@ -51,7 +51,7 @@
           version: row.version,
         }),
       );
-      notice = 'Changes saved.';
+      notice = 'تغییرات ذخیره شد.';
     } catch (e: any) {
       error = e.message;
     } finally {
@@ -60,7 +60,7 @@
   }
   async function extract() {
     if (dirty) {
-      error = 'Save the form changes first.';
+      error = 'ابتدا تغییرات فرم را ذخیره کنید.';
       return;
     }
     busy = true;
@@ -72,7 +72,7 @@
         version: row.version,
       });
       accepted = [];
-      notice = 'Proposed changes are ready. Select the changes to apply.';
+      notice = 'تغییرات پیشنهادی آماده بررسی است. موارد دلخواه را انتخاب کنید.';
     } catch (e: any) {
       error = e.message;
     } finally {
@@ -94,7 +94,7 @@
       changedPaths = selected.map(changePath);
       proposal = null;
       tab = 'review';
-      notice = 'Selected changes applied. Review the form.';
+      notice = 'تغییرات انتخاب‌شده اعمال شد؛ لطفاً فرم را بازبینی کنید.';
     } catch (e: any) {
       error = e.message;
     } finally {
@@ -103,7 +103,7 @@
   }
   async function finalise() {
     if (dirty) {
-      error = 'Save the form changes first.';
+      error = 'ابتدا تغییرات فرم را ذخیره کنید.';
       return;
     }
     busy = true;
@@ -115,7 +115,7 @@
           version: row.version,
         }),
       );
-      notice = 'Examination finalised.';
+      notice = 'معاینه نهایی شد.';
     } catch (e: any) {
       error = e.message;
     } finally {
@@ -123,7 +123,7 @@
     }
   }
   async function reopen() {
-    const reason = prompt('Reason for reopening (at least 5 characters):');
+    const reason = prompt('دلیل آغاز بازنگری را وارد کنید (حداقل ۵ نویسه):');
     if (!reason) return;
     try {
       update(
@@ -132,7 +132,7 @@
           version: row.version,
         }),
       );
-      notice = 'A new revision has been started.';
+      notice = 'بازنگری جدید آغاز شد.';
     } catch (e: any) {
       error = e.message;
     }
@@ -140,7 +140,7 @@
   async function remove() {
     if (
       !confirm(
-        'Permanently delete this examination, its revisions and audio recordings?',
+        'این معاینه، نسخه‌های قبلی و فایل‌های صوتی آن برای همیشه حذف شوند؟',
       )
     )
       return;
@@ -171,45 +171,47 @@
 
 <div class="page-heading">
   <div>
-    <a class="back-link" href="/dashboard">Examinations /</a>
+    <a class="back-link" href="/dashboard">پرونده‌های معاینه /</a>
     <h1>
-      {exam.patientInformation.firstName || 'Patient'}
-      {exam.patientInformation.lastName || 'New'}
+      {exam.patientInformation.firstName || 'بیمار'}
+      {exam.patientInformation.lastName || 'جدید'}
     </h1>
     <p class="muted">
-      File {exam.examinationInformation.fileNumber}
+      پرونده {exam.examinationInformation.fileNumber}
       <span class="status-pill {row.status}">{statusLabels[row.status]}</span>
-      {dirty ? '· Unsaved changes' : '· Saved'}
+      {dirty ? '· تغییرات ذخیره نشده' : '· ذخیره شده'}
     </p>
   </div>
   <div class="button-row">
-    <button class="btn btn-ghost" onclick={history}>Revision history</button><a
+    <button class="btn btn-ghost" onclick={history}>تاریخچه</button><a
       class="btn btn-outline"
       href={'/examinations/' + row.id + '/print'}
       onclick={(e) => {
         if (
           dirty &&
-          !confirm('Unsaved changes will not appear in the printout. Continue?')
+          !confirm(
+            'تغییرات ذخیره نشده در چاپ نمایش داده نمی‌شوند. ادامه می‌دهید؟',
+          )
         )
           e.preventDefault();
       }}
     >
-      Preview / print
+      پیش‌نمایش / چاپ
     </a>
   </div>
 </div>
 {#if error}<div class="alert alert-error" role="alert">
     {error}<button class="btn btn-sm btn-ghost" onclick={() => (error = '')}>
-      Close
+      بستن
     </button>
   </div>{/if}{#if notice}<div class="notice" role="status">{notice}</div>{/if}
 {#if showRevisions}<section class="panel">
-    <h2>Revision history</h2>
+    <h2>تاریخچه بازنگری</h2>
     {#each revisions as r (r.id)}<details class="revision">
         <summary>
-          Version {r.revision_number} · {r.change_source} · {new Date(
+          نسخه {r.revision_number} · {r.change_source} · {new Date(
             r.created_at,
-          ).toLocaleString('en-GB')}
+          ).toLocaleString('fa-IR')}
         </summary>
         <pre dir="ltr">{JSON.stringify(
             JSON.parse(r.structured_data_json),
@@ -219,13 +221,13 @@
       </details>{/each}
   </section>{/if}
 {#if data.readOnly}<div class="notice">
-    The owner has granted you read-only access to this record.
+    دسترسی شما به این پرونده با مجوز صاحب حساب، فقط برای مشاهده است.
   </div>{/if}
 <button
   class="btn btn-ghost mobile-voice-toggle"
   onclick={() => (voiceOpen = !voiceOpen)}
 >
-  {voiceOpen ? 'Close audio panel' : 'Recording and transcript'}
+  {voiceOpen ? 'بستن پنل صدا' : 'ضبط و متن صوتی'}
 </button>
 <div class="examination-layout" class:voice-hidden={!voiceOpen}>
   <div class="voice-column">
@@ -239,12 +241,11 @@
         disabled={busy || !transcript.trim() || row.status === 'finalised'}
         onclick={extract}
       >
-        {busy ? 'Processing…' : 'Extract and propose changes'}
+        {busy ? 'در حال پردازش…' : 'استخراج و پیشنهاد تغییرات'}
       </button>{/if}{#if proposal}<section class="panel proposal-panel">
-        <h2>Proposed Changes</h2>
+        <h2>تغییرات پیشنهادی</h2>
         <p class="muted">
-          Compare each proposed change with its source and the existing
-          information, then select it individually.
+          هر تغییر را با متن منبع و اطلاعات قبلی مقایسه و جداگانه انتخاب کنید.
         </p>
         <button
           class="btn btn-sm btn-outline"
@@ -256,8 +257,8 @@
                 : proposal.changes.map((_: Change, i: number) => i))}
         >
           {accepted.length === proposal.changes.length
-            ? 'Deselect all'
-            : 'Select all changes'}
+            ? 'لغو انتخاب همه'
+            : 'انتخاب همه تغییرات'}
         </button>
         {#each proposal.warnings as warning (warning)}<div
             class="review-warning"
@@ -280,23 +281,23 @@
             <blockquote>{change.evidence}</blockquote>
             <p>{change.reason}</p>
             {#if ['patient', 'date', 'age', 'examination'].includes(change.kind)}
-              <b>Proposed value</b>
+              <b>مقدار پیشنهادی</b>
               {#if change.kind === 'date' && change.action !== 'clear'}
                 <p>
-                  Gregorian date: <bdi dir="ltr" class="whitespace-nowrap">
+                  تاریخ میلادی: <bdi dir="ltr" class="whitespace-nowrap">
                     {String(proposedValue(row.data, change))}
                   </bdi>
                 </p>
               {:else}<p><bdi>{changeSummary(row.data, change)}</bdi></p>{/if}
             {/if}
             <details>
-              <summary>Current and proposed information</summary><b>Current</b>
+              <summary>اطلاعات فعلی و پیشنهادی</summary><b>فعلی</b>
               <pre dir="ltr">{JSON.stringify(
                   currentValue(exam, change),
                   null,
                   2,
                 )}</pre>
-              <b>Proposed</b>
+              <b>پیشنهاد</b>
               <pre dir="ltr">{JSON.stringify(
                   proposedValue(exam, change),
                   null,
@@ -310,29 +311,27 @@
             disabled={busy || !accepted.length}
             onclick={apply}
           >
-            Apply {accepted.length} selected changes
+            اعمال {accepted.length} تغییر انتخاب‌شده
           </button><button
             class="btn btn-ghost"
             onclick={() => (proposal = null)}
           >
-            Dismiss proposal
+            رد پیشنهاد
           </button>
         </div>
       </section>{/if}
   </div>
   <div class="form-column">
-    {#if row.status !== 'finalised' && !data.readOnly}
-      <EnglishConversion
+    {#if row.status !== 'finalised' && !data.readOnly}<EnglishConversion
         examId={row.id}
         {exam}
         version={row.version}
         disabled={dirty}
         bind:busy
         onapplied={update}
-      />
-    {/if}
+      />{/if}
     {#if changedPaths.length}<div class="ai-field-indicator">
-        <b>Fields updated by AI</b>
+        <b>فیلدهای تغییرکرده با AI</b>
         <div dir="ltr">{changedPaths.join(' · ')}</div>
       </div>{/if}<ClinicalEditor
       bind:data={exam}
@@ -341,13 +340,13 @@
       disabled={row.status === 'finalised' || data.readOnly}
     />
     <section class="panel finalisation-panel">
-      {#if row.status === 'finalised'}<h3>This examination is finalised.</h3>
+      {#if row.status === 'finalised'}<h3>این معاینه نهایی شده است.</h3>
         {#if !data.readOnly}<button class="btn btn-outline" onclick={reopen}>
-            Reopen for editing
-          </button>{/if}{:else if !data.readOnly}<h3>Final Approval</h3>
+            آغاز بازنگری برای اصلاح
+          </button>{/if}{:else if !data.readOnly}<h3>تأیید نهایی معاینه</h3>
         <label class="review-confirm">
-          <input class="checkbox" type="checkbox" bind:checked={reviewed} /> I have
-          reviewed and verified all clinical information, tooth numbers and warnings.
+          <input class="checkbox" type="checkbox" bind:checked={reviewed} /> همه اطلاعات
+          بالینی، شماره دندان‌ها و هشدارها را بررسی و تأیید می‌کنم.
         </label><button
           class="btn btn-primary"
           disabled={!reviewed ||
@@ -356,27 +355,27 @@
             exam.reviewWarnings.length > 0}
           onclick={finalise}
         >
-          Confirm and finalise
+          تأیید و نهایی‌سازی
         </button>{#if exam.reviewWarnings.length}<small class="muted">
-            Resolve the warnings in Final Review and save your changes first.
+            ابتدا هشدارها را در بخش بررسی رفع و تغییرات را ذخیره کنید.
           </small>{/if}{/if}
     </section>
   </div>
 </div>
 {#if !data.readOnly}<div class="sticky-actions">
     <button class="btn btn-ghost danger" onclick={remove} disabled={busy}>
-      Delete examination
+      حذف معاینه
     </button>
     <div class="button-row">
       <span class="muted">
-        Version {row.version}
-        {dirty ? '· Unsaved changes' : ''}
+        نسخه {row.version}
+        {dirty ? '· نیاز به ذخیره' : ''}
       </span><button
         class="btn btn-primary"
         onclick={save}
         disabled={busy || row.status === 'finalised'}
       >
-        {busy ? 'Saving…' : 'Save draft'}
+        {busy ? 'در حال ذخیره…' : 'ذخیره پیش‌نویس'}
       </button>
     </div>
   </div>{/if}

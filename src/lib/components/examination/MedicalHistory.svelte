@@ -6,11 +6,11 @@
 
 <p class="muted">
   {#if data.workflow.mode === 'voice'}
-    Unmentioned items default to negative. Review all items before confirming
-    this section.
+    موارد ذکرنشده با پیش‌فرض منفی مشخص شده‌اند. همه موارد را پیش از تأیید این
+    بخش بررسی کنید.
   {:else}
-    Record verified findings as positive or negative. Unmentioned items remain
-    unknown.
+    فقط یافته‌های بررسی‌شده را مثبت یا منفی ثبت کنید؛ موارد ذکرنشده نامشخص
+    می‌مانند.
   {/if}
 </p>
 <div class="medical-editor" dir="ltr">
@@ -22,16 +22,16 @@
         {label}{#if data.workflow.assumedPaths.includes('medicalHistory.' + key)}<small
             class="assumption-label"
           >
-            Default · not mentioned
+            پیش‌فرض · ذکر نشده
           </small>{/if}
       </label><select
         id={'med-' + key}
         class="select select-bordered select-sm"
         bind:value={data.medicalHistory[key].status}
       >
-        <option value="unknown">? Unknown</option><option value="positive">
-          + Positive
-        </option><option value="negative">− Negative</option>
+        <option value="unknown">؟ نامشخص</option><option value="positive">
+          + مثبت
+        </option><option value="negative">− منفی</option>
       </select><input
         class="input input-bordered input-sm"
         aria-label={label + ' details'}

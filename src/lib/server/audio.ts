@@ -42,7 +42,7 @@ export function safeAudioPath(name: string) {
   const root = resolve(config.audio);
   const path = resolve(root, name);
   if (!path.startsWith(root + require('node:path').sep))
-    fail(400, 'INVALID_PATH', 'Invalid file path.');
+    fail(400, 'INVALID_PATH', 'مسیر فایل معتبر نیست.');
   return path;
 }
 export function recording(
@@ -53,7 +53,7 @@ export function recording(
   const r = db
     .prepare('SELECT * FROM recordings WHERE id=?')
     .get(recordingId) as Recording | undefined;
-  if (!r) fail(404, 'NOT_FOUND', 'Audio recording not found.');
+  if (!r) fail(404, 'NOT_FOUND', 'فایل صوتی یافت نشد.');
   getExam(user, r.examination_id, write);
   return r;
 }
@@ -90,21 +90,17 @@ export async function uploadAudio(
   const e = getExam(user, examId, true);
   const settings = getSystemSettings();
   if (e.status === 'finalised')
-    fail(409, 'FINALISED', 'Reopen the examination before editing.');
+    fail(409, 'FINALISED', 'ابتدا بازنگری پرونده را آغاز کنید.');
   if (!['fictional', 'deidentified', 'authorised'].includes(consent))
-    fail(
-      400,
-      'CONSENT_REQUIRED',
-      'Confirm the data type and processing authorisation.',
-    );
+    fail(400, 'CONSENT_REQUIRED', 'نوع داده و مجوز پردازش را تأیید کنید.');
   if (consent !== 'fictional' && !settings.realPatientAIEnabled)
     fail(
       403,
       'REAL_PATIENT_AI_DISABLED',
-      'Real-patient processing has not been enabled by your institution.',
+      'پردازش داده واقعی هنوز توسط مؤسسه فعال نشده است.',
     );
   if (!file.size || file.size > settings.maxAudioUploadMB * 1024 * 1024)
-    fail(413, 'AUDIO_SIZE', 'The audio file size is invalid.');
+    fail(413, 'AUDIO_SIZE', 'حجم فایل صوتی معتبر نیست.');
   const bytes = Buffer.from(await file.arrayBuffer());
   const format = signature(bytes);
   const mime = file.type.split(';')[0];
@@ -122,7 +118,7 @@ export async function uploadAudio(
       mime !== 'application/octet-stream' &&
       !mimes[format].includes(mime))
   )
-    fail(400, 'AUDIO_FORMAT', 'The audio format or content is not supported.');
+    fail(400, 'AUDIO_FORMAT', 'قالب یا محتوای فایل صوتی پشتیبانی نمی‌شود.');
   const hash = createHash('sha256').update(bytes).digest('hex');
   const duplicate = db
     .prepare(
@@ -183,7 +179,7 @@ export async function uploadAudio(
       fail(
         400,
         'AUDIO_DURATION',
-        'The audio duration exceeds the limit or could not be determined.',
+        'مدت فایل از حد مجاز بیشتر است یا قابل تشخیص نیست.',
       );
     await chmod(safeAudioPath(target), 0o600);
     const size = (await stat(safeAudioPath(target))).size;
@@ -205,7 +201,7 @@ export async function uploadAudio(
   } catch (e: any) {
     await unlink(safeAudioPath(target)).catch(() => {});
     if (e.status) throw e;
-    fail(400, 'AUDIO_INVALID', 'The audio file could not be processed.');
+    fail(400, 'AUDIO_INVALID', 'فایل صوتی قابل پردازش نیست.');
   } finally {
     await unlink(temp).catch(() => {});
   }
@@ -251,7 +247,7 @@ export async function chunks(r: Recording, limitDuration = false) {
     .sort()
     .map(safeAudioPath);
   if (!files.length)
-    fail(400, 'SEGMENTATION_FAILED', 'The audio file could not be split.');
+    fail(400, 'SEGMENTATION_FAILED', 'تقسیم فایل صوتی انجام نشد.');
   for (const file of files) await chmod(file, 0o600);
   await writeFile(marker, 'complete', { mode: 0o600 });
   return files;
@@ -312,7 +308,7 @@ async function removeFile(path: string) {
 export async function deleteRecording(user: PublicUser, recordingId: string) {
   const r = recording(user, recordingId, true);
   if (r.processing_status === 'transcribing')
-    fail(409, 'BUSY', 'The file is already being processed.');
+    fail(409, 'BUSY', 'پردازش فایل در حال اجرا است.');
   await removeFile(safeAudioPath(r.file_path));
   for (const n of (
     await readdir(config.audio).catch((e) => {
@@ -330,6 +326,6 @@ export async function deleteRecording(user: PublicUser, recordingId: string) {
   audit(user.id, 'delete_audio', 'recording', r.id);
 }
 export async function readAudio(r: Recording) {
-  if (r.deleted_at) fail(410, 'DELETED', 'The file has been deleted.');
+  if (r.deleted_at) fail(410, 'DELETED', 'فایل حذف شده است.');
   return readFile(safeAudioPath(r.file_path));
 }

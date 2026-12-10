@@ -104,7 +104,7 @@ beforeEach(() => {
   mocked.client.mockReset();
 });
 describe('English-only forms and saved-record conversion', () => {
-  it('returns reviewable Latin names and English clinical text without saving until applied', async () => {
+  it('converts only patient details to English, preserving clinical text and requiring explicit application', async () => {
     const u = await register(profile());
     const original = sampleExamination();
     original.patientInformation.firstName = 'علی';
@@ -121,7 +121,7 @@ describe('English-only forms and saved-record conversion', () => {
     );
     const translations = englishFields(original).map((field, i) => ({
       ...field,
-      english: ['Ali', 'Teacher', 'No mucosal lesions'][i],
+      english: ['Ali', 'Teacher'][i],
     }));
     mocked.parse.mockResolvedValue({
       status: 'completed',
@@ -130,6 +130,9 @@ describe('English-only forms and saved-record conversion', () => {
     });
     const result = await translateExamToEnglish(u, e.id, 'fictional', 1);
     expect(result.translations).toEqual(translations);
+    expect(mocked.parse.mock.calls[0][0].input[1].content).not.toContain(
+      'ضایعه ندارد',
+    );
     expect(readExam(getExam(u, e.id)).data.patientInformation.firstName).toBe(
       'علی',
     );
@@ -141,6 +144,7 @@ describe('English-only forms and saved-record conversion', () => {
     expect(applied.body.data.patientInformation.firstName).toBe('Ali');
     expect(applied.body.data.treatmentPlan).toEqual(original.treatmentPlan);
     expect(applied.body.data.medicalHistory).toEqual(original.medicalHistory);
+    expect(applied.body.data.mucosalLesions).toEqual(original.mucosalLesions);
     expect(
       db
         .prepare(

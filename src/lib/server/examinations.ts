@@ -45,7 +45,7 @@ export function getExam(
     .prepare('SELECT * FROM examinations WHERE id=?')
     .get(examId) as ExamRow | undefined;
   if (!row || !(write ? row.student_id === u.id : canRead(u, row.student_id)))
-    fail(404, 'NOT_FOUND', 'Examination not found.');
+    fail(404, 'NOT_FOUND', 'پرونده یافت نشد.');
   if (row.student_id !== u.id)
     audit(u.id, 'authorised_clinical_read', 'examination', examId);
   return row;
@@ -104,7 +104,7 @@ export function patientData(row: any) {
 }
 function savePatient(owner: string, data: Examination, existingId?: string) {
   const file = data.examinationInformation.fileNumber.trim();
-  if (!file) fail(400, 'FILE_REQUIRED', 'Enter the patient file number.');
+  if (!file) fail(400, 'FILE_REQUIRED', 'شماره پرونده را وارد کنید.');
   const p = data.patientInformation;
   const values = patientKeys.map((k) =>
     k === 'reportedAge' ? (p[k] ? JSON.stringify(p[k]) : null) : p[k] || null,
@@ -121,14 +121,14 @@ function savePatient(owner: string, data: Examination, existingId?: string) {
     fail(
       409,
       'PATIENT_CONFLICT',
-      'The file number or National ID belongs to another patient in your account.',
+      'شماره پرونده یا کد ملی متعلق به بیمار دیگری در حساب شما است.',
     );
   const patientId = existingId || matched[0]?.id || id();
   if (matched.length && !existingId)
     fail(
       409,
       'PATIENT_EXISTS',
-      'This patient already exists. Find and reuse the existing patient record.',
+      'این بیمار قبلاً ثبت شده است. جستجوی بیمار و استفاده از اطلاعات قبلی را انتخاب کنید.',
     );
   const old = db
     .prepare('SELECT * FROM patients WHERE id=? AND owner_user_id=?')
@@ -168,7 +168,7 @@ export function createExam(
       const p = db
         .prepare('SELECT * FROM patients WHERE id=? AND owner_user_id=?')
         .get(patientId, user.id) as any;
-      if (!p) fail(404, 'NOT_FOUND', 'Patient not found.');
+      if (!p) fail(404, 'NOT_FOUND', 'بیمار یافت نشد.');
       exam = {
         ...exam,
         patientInformation: patientData(p),
@@ -208,7 +208,7 @@ export function createVoiceExam(user: PublicUser, draftId: string) {
         fail(
           409,
           'DRAFT_CONFLICT',
-          'This identifier is already used by another examination.',
+          'این شناسه برای معاینه دیگری استفاده شده است.',
         );
       return row;
     }
@@ -251,13 +251,13 @@ export function saveExam(
       fail(
         409,
         'FINALISED',
-        'Reopen the finalised examination before editing.',
+        'برای اصلاح پرونده نهایی، ابتدا بازنگری را آغاز کنید.',
       );
     if (old.version !== version)
       fail(
         409,
         'VERSION_CONFLICT',
-        'The examination was changed in another window. Reload the page.',
+        'پرونده در پنجره دیگری تغییر کرده است. صفحه را تازه کنید.',
       );
     const data = normaliseExam(examinationSchema.parse(input));
     const previous = examinationSchema.parse(
@@ -290,7 +290,7 @@ export function saveExam(
         fail(
           400,
           'REVIEW_MODE',
-          'This examination does not use the guided workflow.',
+          'این معاینه از روند مرحله‌ای استفاده نمی‌کند.',
         );
       const prerequisites = reviewSections.slice(
         0,
@@ -301,11 +301,7 @@ export function saveExam(
           data.workflow.confirmedSections.includes(section),
         )
       )
-        fail(
-          400,
-          'REVIEW_ORDER',
-          'Review and confirm the previous sections first.',
-        );
+        fail(400, 'REVIEW_ORDER', 'ابتدا بخش‌های قبلی را بررسی و تأیید کنید.');
       if (
         confirmedSection === 'patient' &&
         (!data.patientInformation.firstName?.trim() ||
@@ -314,7 +310,7 @@ export function saveExam(
         fail(
           400,
           'REQUIRED_FIELDS',
-          'Complete the patient’s first and last name in this section.',
+          'نام و نام خانوادگی بیمار را در این مرحله کامل کنید.',
         );
       data.workflow.confirmedSections = [
         ...new Set([...data.workflow.confirmedSections, confirmedSection]),
@@ -327,14 +323,14 @@ export function saveExam(
         fail(
           400,
           'PATIENT_SELECTION',
-          'Select the existing patient in Patient Details.',
+          'بیمار قبلی را در مرحله اطلاعات بیمار انتخاب کنید.',
         );
       if (
         !db
           .prepare('SELECT 1 FROM patients WHERE id=? AND owner_user_id=?')
           .get(selectedPatientId, user.id)
       )
-        fail(404, 'NOT_FOUND', 'Patient not found.');
+        fail(404, 'NOT_FOUND', 'بیمار یافت نشد.');
       patientId = selectedPatientId;
     }
     // Keep dictated identity in the draft until the patient page is confirmed.

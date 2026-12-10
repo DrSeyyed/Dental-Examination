@@ -1,11 +1,5 @@
 import { normaliseDigits } from './dates';
-import {
-  examinationSchema,
-  medicalColumns,
-  treatmentLabels,
-  type TreatmentKey,
-  type Examination,
-} from '../schemas/examination';
+import { examinationSchema, type Examination } from '../schemas/examination';
 
 export const needsEnglish = (value: string) =>
   /\p{Script=Arabic}/u.test(normaliseDigits(value));
@@ -15,30 +9,18 @@ export type EnglishTranslation = EnglishField & { english: string };
 
 export function englishFieldLabel(path: string) {
   const labels: Record<string, string> = {
-    firstName: 'First name',
-    lastName: 'Last name',
-    fatherName: 'Father’s name',
-    occupation: 'Occupation',
-    address: 'Address',
-    chiefComplaint: 'Chief Complaint',
-    historyOfPresentIllness: 'History of Present Illness',
-    'medicalHistory.remarks': 'Medical Remarks',
-    'mucosalLesions.diagnosis': 'Lesion Diagnosis',
-    'mucosalLesions.treatmentPlan': 'Mucosal Treatment Plan',
+    firstName: 'نام',
+    lastName: 'نام خانوادگی',
+    fatherName: 'نام پدر',
+    occupation: 'شغل',
+    address: 'نشانی',
   };
   const parts = path.split('.');
   if (parts[0] === 'patientInformation') return labels[parts[1]];
-  if (labels[path]) return labels[path];
-  if (parts[0] === 'medicalHistory')
-    return `${medicalColumns.flat().find(([key]) => key === parts[1])?.[1]} — details`;
-  if (parts[0] === 'treatmentPlan')
-    return `${treatmentLabels[parts[1] as TreatmentKey]} — ${parts[2] === 'procedures' ? `procedure ${Number(parts[3]) + 1} ${parts[4]}` : parts[2]}`;
-  if (parts[0] === 'reviewWarnings')
-    return `Review warning ${Number(parts[1]) + 1}`;
   return path;
 }
 
-/** Enumerate text only: translation cannot change statuses, ages, dates or teeth. */
+/** Only patient details are converted; clinical text and review messages are untouched. */
 export function englishFields(exam: Examination, includeIdentifiers = true) {
   const fields: EnglishField[] = [];
   function visit(value: unknown, path: string) {
@@ -57,15 +39,6 @@ export function englishFields(exam: Examination, includeIdentifiers = true) {
   ] as const)
     if (includeIdentifiers || key === 'occupation')
       visit(exam.patientInformation[key], `patientInformation.${key}`);
-  for (const key of [
-    'chiefComplaint',
-    'historyOfPresentIllness',
-    'medicalHistory',
-    'mucosalLesions',
-    'treatmentPlan',
-    'reviewWarnings',
-  ] as const)
-    visit(exam[key], key);
   return fields;
 }
 
@@ -86,7 +59,7 @@ export function applyEnglishTranslations(
       needsEnglish(field.english)
     )
       throw new Error(
-        'The English translation does not match the current form.',
+        'پیشنهاد انگلیسی با مشخصات فعلی بیمار مطابقت ندارد؛ دوباره تبدیل کنید.',
       );
     seen.add(field.path);
     const keys = field.path.split('.');

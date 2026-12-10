@@ -189,7 +189,7 @@ describe('dictated patient details and birth information', () => {
       latest: '1996-12-09',
     });
     expect(demographicWarnings(original, [age(30)])).toEqual([]);
-    expect(changeSummary(original, age(30))).toBe('30 years');
+    expect(changeSummary(original, age(30))).toBe('30 سال');
     expect(proposedValue(original, age(30))).toEqual({
       years: 30,
       months: null,
@@ -201,7 +201,7 @@ describe('dictated patient details and birth information', () => {
     ).toBe('1996-05-14');
     expect(demographicWarnings(original, [age(30)])).toEqual([]);
     expect(demographicWarnings(original, [age(20)]).join(' ')).toContain(
-      'conflicts',
+      'سازگار نیست',
     );
   });
 

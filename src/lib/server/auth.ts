@@ -66,12 +66,12 @@ export function getUser(token: string | undefined): PublicUser | null {
   return user ? publicUser(user) : null;
 }
 export function requireUser(user: PublicUser | null): PublicUser {
-  if (!user) fail(401, 'AUTH_REQUIRED', 'Sign in to continue.');
+  if (!user) fail(401, 'AUTH_REQUIRED', 'ابتدا وارد حساب کاربری شوید.');
   return user;
 }
 export function requireAdmin(user: PublicUser | null) {
   const u = requireUser(user);
-  if (u.role !== 'admin') fail(403, 'FORBIDDEN', 'Access denied.');
+  if (u.role !== 'admin') fail(403, 'FORBIDDEN', 'دسترسی مجاز نیست.');
   return u;
 }
 export function createSession(user: PublicUser, cookies: Cookies) {

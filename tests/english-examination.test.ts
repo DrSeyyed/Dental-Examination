@@ -8,18 +8,20 @@ import {
 } from '../src/lib/utils/english-examination';
 
 describe('English examination conversion', () => {
-  it('finds Persian text in names, addresses and nested clinical fields without selecting numbers or tooth data', () => {
+  it('selects only Persian patient details and excludes clinical fields and review warnings', () => {
     const exam = sampleExamination();
     exam.patientInformation.firstName = 'علی';
     exam.patientInformation.address = 'تهران، پلاک ۱۲';
+    exam.patientInformation.occupation = 'معلم';
     exam.treatmentPlan.endodontic.procedures[0].notes = 'بدون درد';
+    exam.reviewWarnings = ['نام دارو بررسی شود'];
     expect(englishFields(exam).map((field) => field.path)).toEqual([
       'patientInformation.firstName',
+      'patientInformation.occupation',
       'patientInformation.address',
-      'treatmentPlan.endodontic.procedures.0.notes',
     ]);
     expect(englishFields(exam, false).map((field) => field.path)).toEqual([
-      'treatmentPlan.endodontic.procedures.0.notes',
+      'patientInformation.occupation',
     ]);
   });
   it('updates reviewed text while preserving dates, age, clinical statuses and tooth numbers', () => {
@@ -35,6 +37,16 @@ describe('English examination conversion', () => {
     expect(result.treatmentPlan).toEqual(exam.treatmentPlan);
     expect(result.medicalHistory).toEqual(exam.medicalHistory);
     expect(exam.patientInformation.firstName).toBe('علی');
+    exam.mucosalLesions.diagnosis = 'ضایعه ندارد';
+    expect(() =>
+      applyEnglishTranslations(exam, [
+        {
+          path: 'mucosalLesions.diagnosis',
+          original: 'ضایعه ندارد',
+          english: 'No lesion',
+        },
+      ]),
+    ).toThrow();
   });
   it.each([
     { path: '__proto__.polluted', original: 'علی', english: 'Ali' },
@@ -52,7 +64,7 @@ describe('English examination conversion', () => {
     exam.treatmentPlan.endodontic.notes = 'Dose ۵ mg';
     const result = normaliseExam(exam);
     expect(result.patientInformation.mobileNumber).toBe('09123456789');
-    expect(result.treatmentPlan.endodontic.notes).toBe('Dose 5 mg');
+    expect(result.treatmentPlan.endodontic.notes).toBe('Dose ۵ mg');
     expect(needsEnglish('Dose ۵ mg')).toBe(false);
     expect(needsEnglish('علی')).toBe(true);
   });

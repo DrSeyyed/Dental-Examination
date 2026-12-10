@@ -4,7 +4,6 @@
   import { goto, invalidateAll } from '$app/navigation';
   export let data;
   let navOpen = false;
-  $: englishForm = data.englishForm;
   async function logout() {
     await api('auth/logout', 'POST', {});
     await invalidateAll();
@@ -13,76 +12,70 @@
 </script>
 
 <svelte:head>
-  <title>DentalNote | Examination and Treatment Planning</title><meta
+  <title>دنتال‌نوت | معاینه و طرح درمان</title><meta
     name="description"
-    content="Comprehensive dental examination and treatment planning"
+    content="سامانه دانشجویی معاینه جامع دندان‌پزشکی و طرح درمان"
   />
 </svelte:head>
 {#if data.user}
   <div class="app-shell">
-    <aside class:open={navOpen} class="sidebar no-print" dir="ltr" lang="en">
+    <aside class:open={navOpen} class="sidebar no-print">
       <a href="/dashboard" class="brand">
         <span class="brand-mark">✦</span><span>
-          DentalNote<small>CLINICAL WORKSPACE</small>
+          دنتال‌نوت<small>DENTALNOTE</small>
         </span>
       </a>
-      <div class="nav-caption">Clinical Workspace</div>
+      <div class="nav-caption">فضای کار بالینی</div>
       <nav>
         <a href="/dashboard" onclick={() => (navOpen = false)}>
-          <span>▦</span> Dashboard and Records
+          <span>▦</span> داشبورد و پرونده‌ها
         </a><a href="/examinations/new" onclick={() => (navOpen = false)}>
-          <span>＋</span> New Examination
+          <span>＋</span> معاینه جدید
         </a><a href="/profile" onclick={() => (navOpen = false)}>
-          <span>◉</span> Profile and Access
+          <span>◉</span> پروفایل و دسترسی‌ها
         </a>{#if data.user.role === 'admin'}<a
             href="/admin"
             onclick={() => (navOpen = false)}
           >
-            <span>⚙</span> Administration
+            <span>⚙</span> مدیریت سامانه
           </a>{/if}
       </nav>
       <div class="sidebar-bottom">
         <div class="privacy-note">
-          Clinical data with controlled access<small>
-            Record accurately. Review carefully.
+          اطلاعات بالینی، با دسترسی کنترل‌شده<small>
+            ثبت دقیق. بررسی آگاهانه.
           </small>
         </div>
         <div class="account">
-          <span class="avatar">{data.user.english_first_name.slice(0, 1)}</span>
+          <span class="avatar">{data.user.first_name.slice(0, 1)}</span>
           <div>
-            {data.user.english_first_name}
-            {data.user.english_last_name}<small>
-              Student · Semester {data.user.semester}
+            {data.user.first_name}
+            {data.user.last_name}<small>
+              دانشجو · نیم‌سال {data.user.semester}
             </small>
           </div>
         </div>
-        <button class="logout" onclick={logout}>Log out</button>
+        <button class="logout" onclick={logout}>خروج از حساب</button>
       </div>
     </aside>
     <div class="workspace">
-      <header class="topbar no-print" dir="ltr" lang="en">
+      <header class="topbar no-print">
         <button
           class="btn btn-ghost mobile-menu"
           onclick={() => (navOpen = !navOpen)}
-          aria-label="Menu"
+          aria-label="فهرست"
         >
           ☰
-        </button><span>Comprehensive Dental Examination</span>
+        </button><span>سامانه معاینه جامع دندان‌پزشکی</span>
         <div class="topbar-meta">
-          <span class="online-dot"></span> Private Workspace
+          <span class="online-dot"></span> فضای کار خصوصی
           <span class="divider-dot">·</span>
-          {new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(
+          {new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long' }).format(
             new Date(),
           )}
         </div>
       </header>
-      <main
-        class:english-form={englishForm}
-        dir={englishForm ? 'ltr' : 'rtl'}
-        lang={englishForm ? 'en' : 'fa'}
-      >
-        <slot />
-      </main>
+      <main><slot /></main>
     </div>
   </div>
 {:else}<slot />{/if}

@@ -7,7 +7,7 @@ import { byteRange } from '../utils/http-range';
 
 /** Called only after the route has checked recording ownership/read permission. */
 export async function audioResponse(recording: Recording, request: Request) {
-  if (recording.deleted_at) fail(410, 'DELETED', 'The file has been deleted.');
+  if (recording.deleted_at) fail(410, 'DELETED', 'فایل حذف شده است.');
   const path = safeAudioPath(recording.file_path);
   const info = await stat(path);
   const etag = `"${recording.id}-${info.size}"`;

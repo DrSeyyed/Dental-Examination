@@ -13,17 +13,17 @@
 
 <div class="print-toolbar no-print">
   <div>
-    <h1>Examination Print Preview</h1>
+    <h1>پیش‌نمایش فرم معاینه</h1>
     <p class="muted">
-      Use A4 paper at 100% scale with browser headers and footers disabled.
-      Select Save as PDF to export.
+      کاغذ A4، اندازه ۱۰۰٪ و بدون سربرگ و پابرگ مرورگر. برای PDF، گزینه Save as
+      PDF را انتخاب کنید.
     </p>
   </div>
   <div class="button-row">
     <a class="btn btn-ghost" href={'/examinations/' + data.exam.id}>
-      Back to editor
+      بازگشت به ویرایش
     </a><button class="btn btn-primary" onclick={() => window.print()}>
-      Print / Save PDF
+      چاپ / ذخیره PDF
     </button>
   </div>
 </div>

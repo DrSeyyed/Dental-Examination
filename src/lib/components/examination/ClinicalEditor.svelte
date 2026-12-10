@@ -10,11 +10,11 @@
   export let changedPaths: string[] = [];
   export let showTabs = true;
   const tabs = [
-    ['patient', 'Patient Details'],
-    ['clinical', 'Clinical Findings'],
-    ['medical', 'Medical History'],
-    ['treatment', 'Treatment Plan'],
-    ['review', 'Review'],
+    ['patient', 'اطلاعات بیمار'],
+    ['clinical', 'شرح بالینی'],
+    ['medical', 'سابقه پزشکی'],
+    ['treatment', 'طرح درمان'],
+    ['review', 'بررسی'],
   ];
 </script>
 
@@ -22,7 +22,7 @@
   {#if showTabs}<div
       class="editor-tabs"
       role="tablist"
-      aria-label="Examination sections"
+      aria-label="بخش‌های معاینه"
     >
       {#each tabs as [key, label] (key)}<button
           type="button"
@@ -35,16 +35,17 @@
         </button>{/each}
     </div>{/if}
   <fieldset {disabled} class="editor-content">
-    {#if tab === 'patient'}<h2>Patient and Examination Details</h2>
+    {#if tab === 'patient'}<h2>اطلاعات بیمار و معاینه</h2>
       <p class="muted">
-        Use English text and Latin spelling for patient names and addresses.
+        مشخصات بیمار مانند نام، شغل و نشانی به انگلیسی ثبت می‌شوند؛ املای نام‌ها
+        را بررسی کنید.
       </p>
       <PatientFields
         bind:data
         {changedPaths}
-      />{:else if tab === 'clinical'}<h2>Clinical Findings</h2>
+      />{:else if tab === 'clinical'}<h2>شرح بالینی</h2>
       <p class="muted">
-        Review and record clinical findings in professional English.
+        متن بالینی نهایی را به انگلیسی حرفه‌ای ثبت و بررسی کنید.
       </p>
       <div dir="ltr">
         <label
@@ -84,14 +85,14 @@
             rows="2"
             bind:value={data.mucosalLesions.treatmentPlan}></textarea>
         </label>
-      </div>{:else if tab === 'medical'}<h2>Medical History</h2>
+      </div>{:else if tab === 'medical'}<h2>سابقه پزشکی</h2>
       <MedicalHistory
         bind:data
         {changedPaths}
-      />{:else if tab === 'treatment'}<h2>Suggested Treatment Plan</h2>
+      />{:else if tab === 'treatment'}<h2>طرح درمان پیشنهادی</h2>
       <p class="muted">
-        Select teeth separately for each procedure. The patient’s right is
-        always on the left of the chart.
+        دندان‌ها برای هر پروسیجر جداگانه انتخاب می‌شوند. سمت راست بیمار همیشه
+        سمت چپ نمودار است.
       </p>
       {#each treatmentKeys as key (key)}
         {#if !showTabs && data.workflow.mode === 'voice'}
@@ -102,24 +103,24 @@
             <summary>
               <span>{treatmentLabels[key]}</span><b>
                 {data.treatmentPlan[key].status === 'indicated'
-                  ? 'Indicated'
+                  ? 'نیاز دارد'
                   : data.treatmentPlan[key].status === 'not_indicated'
-                    ? 'Not indicated'
-                    : 'Unknown'}
+                    ? 'نیاز ندارد'
+                    : 'نامشخص'}
               </b>
               {#if data.workflow.assumedPaths.includes('treatmentPlan.' + key)}<small
                   class="assumption-label"
                 >
-                  Default · not mentioned
+                  پیش‌فرض · ذکر نشده
                 </small>{/if}
             </summary>
             <TreatmentSection bind:data category={key} {changedPaths} />
           </details>
         {:else}<TreatmentSection bind:data category={key} {changedPaths} />{/if}
-      {/each}{:else}<h2>Final Review</h2>
+      {/each}{:else}<h2>بررسی پیش از تأیید</h2>
       <p class="muted">
-        Resolve uncertainties using verified information. Marking a warning as
-        resolved records your clinical confirmation.
+        ابهام‌ها را با اطلاعات معتبر رفع کنید. حذف هشدار به معنای تأیید بالینی
+        شما است.
       </p>
       {#each data.reviewWarnings as warning, i (i)}<div class="review-warning">
           <span>{warning}</span><button
@@ -130,21 +131,20 @@
                 (_, n) => n !== i,
               ))}
           >
-            Resolved
+            رفع شد
           </button>
         </div>{/each}{#if !data.reviewWarnings.length}<div class="notice">
-          No unresolved warnings. Review all findings and tooth numbers.
+          هشدار حل‌نشده‌ای ثبت نشده است. همه یافته‌ها و شماره دندان‌ها را
+          بازبینی کنید.
         </div>{/if}
       <ul class="review-checklist">
-        <li>Patient identity and examination date are correct.</li>
-        <li>Positive, negative and unknown findings have been reviewed.</li>
-        <li>Teeth and procedures match the clinical instructions.</li>
+        <li>هویت بیمار و تاریخ معاینه صحیح است.</li>
+        <li>یافته‌های مثبت، منفی و نامشخص بررسی شده‌اند.</li>
+        <li>دندان‌ها و پروسیجرها با دستور بالینی مطابقت دارند.</li>
+        <li>نام داروها، تشخیص‌ها و ابهام‌های متن تأیید شده‌اند.</li>
         <li>
-          Medication names, diagnoses and uncertainties have been verified.
-        </li>
-        <li>
-          The student gives final approval; signatures are completed on the
-          printed form.
+          تأیید نهایی توسط دانشجو انجام می‌شود؛ امضاها روی نسخه چاپی تکمیل
+          می‌شوند.
         </li>
       </ul>{/if}
   </fieldset>

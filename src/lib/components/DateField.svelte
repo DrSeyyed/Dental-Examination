@@ -1,7 +1,7 @@
 <script lang="ts">
   import { toISODate, toJalali } from '#lib/utils/dates';
   export let value: string | null;
-  export let label = 'Date';
+  export let label = 'تاریخ';
   let calendar: 'gregorian' | 'jalali' = 'gregorian',
     error = '';
   function changed(event: Event) {
@@ -10,7 +10,7 @@
       value = input.value ? toISODate(input.value, calendar) : null;
       error = '';
     } catch {
-      error = 'Enter a valid date.';
+      error = 'تاریخ معتبر وارد کنید.';
     }
   }
 </script>
@@ -27,11 +27,11 @@
       dir="ltr"
     /><select
       class="select select-bordered"
-      aria-label="Calendar"
+      aria-label="تقویم"
       bind:value={calendar}
     >
-      <option value="gregorian">Gregorian</option><option value="jalali">
-        Jalali
+      <option value="gregorian">میلادی</option><option value="jalali">
+        شمسی
       </option>
     </select>
   </div>

@@ -12,16 +12,14 @@ export async function api(path: string, method = 'GET', data?: unknown) {
   });
   const result = await response.json();
   if (!response.ok)
-    throw new Error(
-      result.error?.message || 'The request could not be completed.',
-    );
+    throw new Error(result.error?.message || 'درخواست انجام نشد.');
   return result;
 }
 export const statusLabels: Record<string, string> = {
-  draft: 'Draft',
-  processing: 'Processing',
-  pending_review: 'Pending review',
-  finalised: 'Finalised',
+  draft: 'پیش‌نویس',
+  processing: 'در حال پردازش',
+  pending_review: 'نیاز به بررسی',
+  finalised: 'نهایی‌شده',
 };
 export const profileFields = [
   ['firstName', 'نام'],

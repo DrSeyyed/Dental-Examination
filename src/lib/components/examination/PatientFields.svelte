@@ -32,32 +32,42 @@
   )}
 >
   <label class="field">
-    Patient file number<input
+    شماره پرونده<input
+      dir="ltr"
+      lang="en"
       class="input input-bordered"
       required
       maxlength="100"
       bind:value={data.examinationInformation.fileNumber}
     />
   </label><DateField
-    label="Examination date"
+    label="تاریخ معاینه"
     bind:value={data.examinationInformation.examinationDate}
   /><label class="field">
-    First name<input
+    نام<input
+      dir="ltr"
+      lang="en"
       class="input input-bordered"
       bind:value={data.patientInformation.firstName}
     />
   </label><label class="field">
-    Last name<input
+    نام خانوادگی<input
+      dir="ltr"
+      lang="en"
       class="input input-bordered"
       bind:value={data.patientInformation.lastName}
     />
   </label><label class="field">
-    Father’s name<input
+    نام پدر<input
+      dir="ltr"
+      lang="en"
       class="input input-bordered"
       bind:value={data.patientInformation.fatherName}
     />
   </label><label class="field">
-    Age (years)<input
+    سن (سال)<input
+      dir="ltr"
+      lang="en"
       class="input input-bordered"
       type="number"
       min="0"
@@ -68,7 +78,9 @@
     />
   </label>
   <label class="field">
-    Gender<select
+    جنسیت<select
+      dir="ltr"
+      lang="en"
       class="select select-bordered"
       bind:value={data.patientInformation.gender}
     >
@@ -77,7 +89,9 @@
       </option><option value="Female">Female</option>
     </select>
   </label><label class="field">
-    Marital status<select
+    وضعیت تأهل<select
+      dir="ltr"
+      lang="en"
       class="select select-bordered"
       bind:value={data.patientInformation.maritalStatus}
     >
@@ -86,26 +100,32 @@
       </option><option value="Married">Married</option>
     </select>
   </label><label class="field">
-    Occupation<input
+    شغل<input
+      dir="ltr"
+      lang="en"
       class="input input-bordered"
       bind:value={data.patientInformation.occupation}
     />
   </label><label class="field">
-    Mobile number<input
-      class="input input-bordered"
+    شماره همراه<input
       dir="ltr"
+      lang="en"
+      class="input input-bordered"
       maxlength="30"
       bind:value={data.patientInformation.mobileNumber}
     />
   </label><label class="field">
-    National ID<input
-      class="input input-bordered"
+    کد ملی<input
       dir="ltr"
+      lang="en"
+      class="input input-bordered"
       maxlength="30"
       bind:value={data.patientInformation.nationalId}
     />
   </label><label class="field wide">
-    Address<textarea
+    نشانی<textarea
+      dir="ltr"
+      lang="en"
       class="textarea textarea-bordered"
       rows="2"
       bind:value={data.patientInformation.address}></textarea>

@@ -21,7 +21,7 @@
     {#if data.workflow.assumedPaths.includes('treatmentPlan.' + category)}<small
         class="assumption-label"
       >
-        Default: no treatment stated
+        پیش‌فرض: نیازی ذکر نشده است
       </small>{/if}
     <select
       class="select select-bordered select-sm"

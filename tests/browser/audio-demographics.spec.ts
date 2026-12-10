@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { blankExamination } from '../../src/lib/schemas/examination';
-import type { Change } from '../../src/lib/schemas/ai-extraction';
 import { englishFields } from '../../src/lib/utils/english-examination';
+import type { Change } from '../../src/lib/schemas/ai-extraction';
 
 // Mock only the paid model response; proposal review, application and persistence are real.
 async function mockExtraction(
@@ -109,15 +109,13 @@ test('reviews dictated patient details, preserves Gregorian birth conversion and
     },
   ]);
   await page.goto(`/examinations/${examId}`);
-  await page.getByLabel('Editable transcript').fill(details.evidence);
+  await page.getByLabel('متن قابل ویرایش').fill(details.evidence);
   await page
-    .getByRole('button', { name: 'Extract and propose changes', exact: true })
+    .getByRole('button', { name: 'استخراج و پیشنهاد تغییرات', exact: true })
     .click();
+  await expect(page.locator('.proposal-panel')).toContainText('نام بیمار');
   await expect(page.locator('.proposal-panel')).toContainText(
-    'Patient first name',
-  );
-  await expect(page.locator('.proposal-panel')).toContainText(
-    'Gregorian date: 1991-03-21',
+    'تاریخ میلادی: 1991-03-21',
   );
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -127,30 +125,24 @@ test('reviews dictated patient details, preserves Gregorian birth conversion and
     .locator('.proposal-panel')
     .screenshot({ path: 'artifacts/audio-proposal-mobile.png' });
   await page
-    .getByRole('button', { name: 'Select all changes', exact: true })
+    .getByRole('button', { name: 'انتخاب همه تغییرات', exact: true })
     .click();
   await page
-    .getByRole('button', { name: 'Apply 4 selected changes', exact: true })
+    .getByRole('button', { name: 'اعمال 4 تغییر انتخاب‌شده', exact: true })
     .click();
   await expect(page.locator('.proposal-panel')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Patient Details', exact: true }).click();
-  await expect(page.getByLabel('First name', { exact: true })).toHaveValue(
-    'Ali',
-  );
-  await expect(page.getByLabel('National ID', { exact: true })).toHaveValue(
+  await page.getByRole('tab', { name: 'اطلاعات بیمار', exact: true }).click();
+  await expect(page.getByLabel('نام', { exact: true })).toHaveValue('Ali');
+  await expect(page.getByLabel('کد ملی', { exact: true })).toHaveValue(
     '0012345678',
   );
-  await expect(page.getByLabel('Age (years)', { exact: true })).toHaveValue(
-    '35',
-  );
+  await expect(page.getByLabel('سن (سال)', { exact: true })).toHaveValue('35');
   const converted = await (
     await page.request.get(`/api/examinations/${examId}`)
   ).json();
   expect(converted.data.patientInformation.dateOfBirth).toBe('1991-03-21');
   await page.reload();
-  await expect(page.getByLabel('First name', { exact: true })).toHaveValue(
-    'Ali',
-  );
+  await expect(page.getByLabel('نام', { exact: true })).toHaveValue('Ali');
 
   const ageExamId = await create(`VOICE-AGE-${suffix}`);
   await mockExtraction(page, ageExamId, [
@@ -164,25 +156,23 @@ test('reviews dictated patient details, preserves Gregorian birth conversion and
     },
   ]);
   await page.goto(`/examinations/${ageExamId}`);
-  await page.getByLabel('Editable transcript').fill('بیمار سی ساله است');
+  await page.getByLabel('متن قابل ویرایش').fill('بیمار سی ساله است');
   await page
-    .getByRole('button', { name: 'Extract and propose changes', exact: true })
+    .getByRole('button', { name: 'استخراج و پیشنهاد تغییرات', exact: true })
     .click();
-  await expect(page.locator('.proposal-panel')).toContainText('30 years');
+  await expect(page.locator('.proposal-panel')).toContainText('30 سال');
   await expect(page.locator('.proposal-panel')).not.toContainText(
     'بازه احتمالی',
   );
   await page
-    .getByRole('button', { name: 'Select all changes', exact: true })
+    .getByRole('button', { name: 'انتخاب همه تغییرات', exact: true })
     .click();
   await page
-    .getByRole('button', { name: 'Apply 1 selected changes', exact: true })
+    .getByRole('button', { name: 'اعمال 1 تغییر انتخاب‌شده', exact: true })
     .click();
   await expect(page.locator('.proposal-panel')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Patient Details', exact: true }).click();
-  await expect(page.getByLabel('Age (years)', { exact: true })).toHaveValue(
-    '30',
-  );
+  await page.getByRole('tab', { name: 'اطلاعات بیمار', exact: true }).click();
+  await expect(page.getByLabel('سن (سال)', { exact: true })).toHaveValue('30');
   await expect(page.locator('input[type=date]')).toHaveCount(1);
   await expect(page.getByLabel('تاریخ تولد', { exact: true })).toHaveCount(0);
   await expect(
@@ -252,14 +242,14 @@ test('reviews English conversion of an existing Persian record and prints Latin 
     occupation: 'معلم',
     address: 'تهران، خیابان آزادی، پلاک ۱۲',
   });
-  data.chiefComplaint = 'درد دندان ۲۷';
+  data.chiefComplaint = 'Pain in tooth 27';
   data.medicalHistory.allergies = {
     status: 'positive',
-    details: 'حساسیت به پنی سیلین',
+    details: 'Penicillin allergy',
   };
   data.treatmentPlan.endodontic = {
     status: 'indicated',
-    procedures: [{ name: 'درمان ریشه', teeth: [27], notes: null }],
+    procedures: [{ name: 'Root canal treatment', teeth: [27], notes: null }],
     description: null,
     notes: null,
     consultation: null,
@@ -297,36 +287,37 @@ test('reviews English conversion of an existing Persian record and prints Latin 
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/examinations/${examId}`);
-  await expect(page.locator('main')).toHaveAttribute('dir', 'ltr');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(
+    page.getByRole('tab', { name: 'اطلاعات بیمار', exact: true }),
+  ).toBeVisible();
   await page
-    .getByRole('button', { name: 'Convert to English', exact: true })
+    .getByRole('button', { name: 'تبدیل مشخصات به انگلیسی', exact: true })
     .click();
-  await expect(page.locator('.english-translations textarea')).toHaveCount(8);
+  await expect(page.locator('.english-translations textarea')).toHaveCount(5);
   const before = await (
     await page.request.get(`/api/examinations/${examId}`)
   ).json();
   expect(before.data.patientInformation.firstName).toBe('علی');
   await page
-    .getByRole('button', { name: 'Apply English text', exact: true })
+    .getByRole('button', { name: 'اعمال مشخصات انگلیسی', exact: true })
     .click();
-  await expect(page.getByLabel('First name', { exact: true })).toHaveValue(
-    'Ali',
-  );
-  await expect(page.getByLabel('Last name', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('نام', { exact: true })).toHaveValue('Ali');
+  await expect(page.getByLabel('نام خانوادگی', { exact: true })).toHaveValue(
     'Rezaei',
   );
-  await expect(page.getByLabel('Father’s name', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('نام پدر', { exact: true })).toHaveValue(
     'Mohammad',
   );
   await expect(page.locator('.english-conversion')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByLabel('First name', { exact: true })).toHaveValue(
-    'Ali',
-  );
+  await expect(page.getByLabel('نام', { exact: true })).toHaveValue('Ali');
   const saved = await (
     await page.request.get(`/api/examinations/${examId}`)
   ).json();
-  expect(saved.data.medicalHistory.allergies.status).toBe('positive');
+  expect(saved.data.medicalHistory).toEqual(data.medicalHistory);
+  expect(saved.data.treatmentPlan).toEqual(data.treatmentPlan);
+  expect(saved.data.chiefComplaint).toBe(data.chiefComplaint);
   expect(saved.data.treatmentPlan.endodontic.procedures[0].teeth).toEqual([27]);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
